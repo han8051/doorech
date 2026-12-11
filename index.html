@@ -8,6 +8,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <!-- 교인 초기 데이터 (로컬 전용, GitHub에는 올리지 않음). 없으면 빈 상태로 시작 -->
 <script src="seed-data.js"></script>
+<!-- 서버(구글 시트) 연결 설정: apiUrl, clientId. 없으면 이 기기에만 저장하는 로컬 모드 -->
+<script src="config.js"></script>
 <style>
 :root{--navy:#1f3a5f;--line:#e3e6ea;--muted:#5f6b7a;--ok:#1a7f37;--warn:#9a6700;--err:#b42318;--bg:#f3f4f6;--card:#fff;--accent:#0969da;--nav-h:64px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -126,6 +128,9 @@ tr.canceled td.act{text-decoration:none}
 .reg-name{font-size:34px;font-weight:bold;text-align:center;margin:14px 0 4px}
 .reg-wait{text-align:center;margin:16px 0;font-size:18px;color:var(--navy)}
 .pay-grid{display:block}
+body.server .local-only{display:none!important}
+body:not(.server) .server-only{display:none!important}
+#loginBg .sheet{text-align:center;padding:28px 20px 36px}
 #xTable td,#xTable th,#memSum td{white-space:nowrap}
 @media (max-width:899px){#xCopy{flex-basis:100%}#xFormat button{font-size:13px}}
 .desk-only{display:none}
@@ -161,7 +166,7 @@ tr.canceled td.act{text-decoration:none}
     <button data-tab="mem">교인·스티커</button>
     <button data-tab="set">설정</button>
   </nav>
-  <div class="today">오늘 <b id="hdrToday">0원</b><br><span id="hdrCount">0건</span> · <span id="hdrDevice"></span></div>
+  <div class="today">오늘 <b id="hdrToday">0원</b><br><span id="hdrCount">0건</span> · <span id="hdrDevice"></span> <span id="hdrSync"></span></div>
 </header>
 
 <div id="toast" class="toast"></div>
@@ -285,13 +290,24 @@ tr.canceled td.act{text-decoration:none}
       </div>
       <h2 style="margin-top:20px">헌금 종류</h2>
       <table class="list" id="typeTable"></table>
-      <div class="row" style="margin-top:8px">
+      <p class="muted server-only">헌금 종류·중복 경고 시간·사용할 계정은 구글 시트의 [헌금종류]·[설정] 탭에서 바꿉니다.</p>
+      <div class="row local-only" style="margin-top:8px">
         <input id="newTypeCode" type="number" inputmode="numeric" placeholder="코드" style="width:80px">
         <input id="newTypeName" class="grow" placeholder="새 헌금 종류">
         <button id="addType">추가</button>
       </div>
     </div>
-    <div class="card">
+    <div class="card server-only">
+      <h2>계정 · 동기화</h2>
+      <p style="margin-top:0">로그인: <b id="sUser"></b></p>
+      <p class="muted" id="sSync"></p>
+      <div class="row" style="flex-wrap:wrap">
+        <button class="primary" id="sSyncNow">지금 동기화</button>
+        <button id="sSheet">구글 시트 열기</button>
+        <button class="danger" id="sLogout">로그아웃</button>
+      </div>
+    </div>
+    <div class="card local-only">
       <h2>백업 · 파일</h2>
       <p class="muted" style="margin-top:0">입력한 내용은 이 기기의 브라우저에 저장됩니다. 정기적으로 전체 백업을 내려받아 두세요.</p>
       <div class="row" style="flex-wrap:wrap">
@@ -314,6 +330,16 @@ tr.canceled td.act{text-decoration:none}
   <button data-tab="mem"><span class="ic">◎</span>교인·스티커</button>
   <button data-tab="set"><span class="ic">⋯</span>더보기</button>
 </nav>
+
+<!-- 로그인 (서버 모드) -->
+<div class="sheet-bg" id="loginBg">
+  <div class="sheet">
+    <h2 style="font-size:22px">두레교회 헌금 수납</h2>
+    <p class="muted">허락된 구글 계정으로 로그인하세요.<br>한 번 로그인하면 이 기기에서 한 달 동안 유지됩니다.</p>
+    <div id="gbtn" style="display:flex;justify-content:center;min-height:48px;margin:18px 0"></div>
+    <p id="loginMsg" style="color:var(--err);font-size:14px"></p>
+  </div>
+</div>
 
 <!-- 숫자 키패드 -->
 <div class="sheet-bg" id="kpBg">
@@ -418,26 +444,56 @@ const newId = () => 'O' + Date.now().toString(36) + Math.random().toString(36).s
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const isActive = o => o.status !== '취소';
 
-/* ---------------- 데이터 계층 ---------------- */
+/* ---------------- 데이터 계층 ----------------
+   config.js에 apiUrl·clientId가 있으면 "서버 모드"(구글 시트), 없으면 "로컬 모드"(이 기기 브라우저)로 동작합니다.
+   서버 모드: 수납은 화면에 즉시 반영하고, 서버 전송은 대기열(outbox)로 순서대로 보냅니다.
+   인터넷이 끊겨도 대기열에 남아 있다가 연결되면 자동으로 보냅니다. */
+const CFG = window.APP_CONFIG || {};
+const SERVER = !!(CFG.apiUrl && CFG.clientId);
+const CACHE_KEY = 'durae_cache_v1', LOCAL_KEY = 'durae_local_v1', OUTBOX_KEY = 'durae_outbox_v1', SESSION_KEY = 'durae_session_v1';
 let storageOK = true;
+function lsGet(k) { try { const s = localStorage.getItem(k); return s ? JSON.parse(s) : null; } catch (e) { storageOK = false; return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
 function seedDB() {
   const s = window.SEED_DATA ? JSON.parse(JSON.stringify(window.SEED_DATA)) : { members: [], offerings: [], types: DEFAULT_TYPES.slice() };
   s.types = s.types && s.types.length ? s.types : DEFAULT_TYPES.slice();
   s.settings = { dupMin: 5, device: isTouch ? '폰1' : '노트북1', lastExport: '', autoNext: true };
   return s;
 }
-function loadDB() {
-  try { const s = localStorage.getItem(LS_KEY); if (s) return JSON.parse(s); } catch (e) { storageOK = false; }
-  return null;
+let DB;
+if (SERVER) {
+  DB = lsGet(CACHE_KEY) || { members: [], types: DEFAULT_TYPES.slice(), offerings: [], settings: {} };
+  DB.settings = Object.assign({ dupMin: 5, device: isTouch ? '폰1' : '노트북1', autoNext: true }, DB.settings || {}, lsGet(LOCAL_KEY) || {});
+} else {
+  DB = lsGet(LS_KEY) || seedDB();
+  DB.settings = Object.assign({ dupMin: 5, device: '', lastExport: '', autoNext: true }, DB.settings || {});
 }
-let DB = loadDB() || seedDB();
-DB.settings = Object.assign({ dupMin: 5, device: '', lastExport: '', autoNext: true }, DB.settings || {});
-DB.members.forEach(m => { m.uids = m.uids || []; m.defaults = m.defaults || []; });
+const normMember = m => Object.assign(m, { uids: m.uids || [], defaults: m.defaults || [], role: m.role || '', status: m.status || '', memo: m.memo || '' });
+DB.members.forEach(normMember);
+DB.offerings = DB.offerings || [];
+
+const Sync = { outbox: SERVER ? (lsGet(OUTBOX_KEY) || []) : [], busy: false, state: 'ok', session: SERVER ? lsGet(SESSION_KEY) : null,
+  membersVersion: (DB.meta && DB.meta.membersVersion) || 0, sheetUrl: (DB.meta && DB.meta.sheetUrl) || '', lastSync: '', fetched: {} };
+
+function queue(action, payload) {
+  if (!SERVER) return;
+  Sync.outbox.push(Object.assign({ action, qid: newId() }, payload));
+  lsSet(OUTBOX_KEY, Sync.outbox);
+  renderSync();
+  setTimeout(flush, 0);
+}
 
 const Data = {
   persist() {
-    try { localStorage.setItem(LS_KEY, JSON.stringify(DB)); }
-    catch (e) { toast('저장에 실패했습니다. 설정에서 전체 백업을 내려받으세요.', 'err', 6000); }
+    if (!SERVER) {
+      if (!lsSet(LS_KEY, DB)) toast('저장에 실패했습니다. 설정에서 전체 백업을 내려받으세요.', 'err', 6000);
+      return;
+    }
+    const cut = ymd(new Date(Date.now() - 14 * 86400000));
+    lsSet(CACHE_KEY, { members: DB.members, types: DB.types, offerings: DB.offerings.filter(o => o.time >= cut),
+      settings: { dupMin: DB.settings.dupMin }, meta: { membersVersion: Sync.membersVersion, sheetUrl: Sync.sheetUrl } });
+    lsSet(LOCAL_KEY, { device: DB.settings.device, autoNext: DB.settings.autoNext });
   },
   addPayments(member, items) {
     const now = fmtDT(new Date());
@@ -446,21 +502,174 @@ const Data = {
       return { id: newId(), time: now, typeCode: t ? t.code : '', type: it.type, name: member.name, cash: '', check: '',
         amount: Number(it.amount), memberCode: member.code, device: DB.settings.device || '', status: '정상', note: '', exported: '' };
     });
-    DB.offerings.push(...rows); this.persist(); return rows;
+    DB.offerings.push(...rows); this.persist();
+    queue('pay', { time: now, memberCode: member.code, name: member.name, device: DB.settings.device || '',
+      items: rows.map(r => ({ id: r.id, type: r.type, typeCode: r.typeCode, amount: r.amount })) });
+    return rows;
   },
-  cancel(id, reason) { const o = offeringById(id); o.status = '취소'; o.note = (reason || '취소') + ' (' + fmtDT(new Date()).slice(5, 16) + ')'; this.persist(); },
-  restore(id) { const o = offeringById(id); o.status = '정상'; o.note = ''; this.persist(); },
-  setAmount(id, a) { const o = offeringById(id); o.note = `금액수정 ${num(o.amount)}→${num(a)}` + (o.note ? ' / ' + o.note : ''); o.amount = a; this.persist(); },
-  setCheck(id, v) { offeringById(id).check = v ? 'O' : ''; this.persist(); },
-  markExported(ids) { const t = fmtDT(new Date()).slice(0, 16); ids.forEach(id => { const o = offeringById(id); if (o) o.exported = t; }); this.persist(); },
-  addUid(member, uid) { member.uids.push(uid); this.persist(); },
+  cancel(id, reason) {
+    const o = offeringById(id); o.status = '취소'; o.note = (reason || '취소') + ' (' + fmtDT(new Date()).slice(5, 16) + ')'; this.persist();
+    queue('update', { id, op: 'cancel', note: o.note });
+  },
+  restore(id) { const o = offeringById(id); o.status = '정상'; o.note = ''; this.persist(); queue('update', { id, op: 'restore' }); },
+  setAmount(id, a) {
+    const o = offeringById(id); o.note = `금액수정 ${num(o.amount)}→${num(a)}` + (o.note ? ' / ' + o.note : ''); o.amount = a; this.persist();
+    queue('update', { id, op: 'amount', value: a, note: o.note });
+  },
+  setCheck(id, v) { offeringById(id).check = v ? 'O' : ''; this.persist(); queue('update', { id, op: 'check', value: !!v }); },
+  markExported(ids) {
+    const t = fmtDT(new Date()).slice(0, 16); ids.forEach(id => { const o = offeringById(id); if (o) o.exported = t; }); this.persist();
+    for (let i = 0; i < ids.length; i += 200) queue('update', { ids: ids.slice(i, i + 200), op: 'exported', value: t });
+  },
+  addUid(member, uid) { member.uids.push(uid); this.persist(); queue('addUid', { code: member.code, uid }); },
   saveMember(m, isNew, oldCode) {
     if (isNew) DB.members.push(m);
     else if (oldCode && oldCode !== m.code) DB.offerings.forEach(o => { if (o.memberCode === oldCode) o.memberCode = m.code; });
     this.persist();
+    queue('saveMember', { oldCode: isNew ? m.code : oldCode, member: { code: m.code, name: m.name, role: m.role, status: m.status, memo: m.memo, uids: m.uids, defaults: m.defaults } });
   },
-  deleteMember(m) { DB.members = DB.members.filter(x => x !== m); this.persist(); },
+  deleteMember(m) { DB.members = DB.members.filter(x => x !== m); this.persist(); queue('deleteMember', { code: m.code }); },
 };
+
+/* --- 서버 통신 --- */
+async function api(action, payload) {
+  let res;
+  try {
+    res = await fetch(CFG.apiUrl, { method: 'POST', redirect: 'follow',
+      body: JSON.stringify(Object.assign({}, payload, { action, token: Sync.session ? Sync.session.token : '' })) });
+  } catch (e) { const er = new Error('인터넷 연결을 확인하세요.'); er.code = 'network'; throw er; }
+  let data;
+  try { data = await res.json(); } catch (e) { const er = new Error('서버 응답을 읽지 못했습니다.'); er.code = 'network'; throw er; }
+  if (!data.ok) { const er = new Error(data.message || data.error); er.code = data.error; throw er; }
+  return data;
+}
+function pendingIds() {
+  const s = new Set();
+  Sync.outbox.forEach(op => { (op.items || []).forEach(i => s.add(i.id)); if (op.id) s.add(op.id); (op.ids || []).forEach(i => s.add(i)); });
+  return s;
+}
+/** 서버에서 받은 내역으로 해당 기간을 바꿔 끼움. 아직 서버로 못 보낸 건은 이 기기 내용을 유지 */
+function mergeOfferings(list, range) {
+  const pend = pendingIds();
+  const inR = o => !range || inRange(o, range);
+  DB.offerings = DB.offerings.filter(o => !inR(o) || pend.has(o.id)).concat(list.filter(o => !pend.has(o.id)));
+  DB.offerings.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+}
+function applyServer(r) {
+  if (r.members) { DB.members = r.members.map(m => normMember({ code: m.code, name: m.name, role: m.role, status: m.status, memo: m.memo, uids: m.uids, defaults: m.defaults })); }
+  if (r.membersVersion) Sync.membersVersion = r.membersVersion;
+  if (r.types && r.types.length) DB.types = r.types;
+  if (r.settings) DB.settings.dupMin = r.settings.dupMin;
+  if (r.sheetUrl) Sync.sheetUrl = r.sheetUrl;
+  if (r.user && Sync.session) Sync.session.email = r.user;
+  if (r.offerings) mergeOfferings(r.offerings, r.range || null);
+  Sync.lastSync = fmtDT(new Date()).slice(11, 16);
+  Data.persist();
+}
+async function flush() {
+  if (!SERVER || Sync.busy || !Sync.session) return;
+  Sync.busy = true;
+  let refresh = false;
+  try {
+    while (Sync.outbox.length) {
+      const op = Sync.outbox[0];
+      try {
+        await api(op.action, op);
+      } catch (e) {
+        if (e.code === 'auth' || e.code === 'forbidden') { needLogin(e.message); return; }
+        if (e.code === 'network' || e.code === 'busy') { Sync.state = 'offline'; setTimeout(flush, 8000); return; }
+        toast('서버에서 처리하지 못한 작업이 있습니다: ' + e.message, 'err', 6000);
+        refresh = true;
+      }
+      Sync.outbox.shift(); lsSet(OUTBOX_KEY, Sync.outbox);
+      Sync.state = 'ok'; Sync.lastSync = fmtDT(new Date()).slice(11, 16);
+    }
+  } finally { Sync.busy = false; renderSync(); }
+  if (refresh) bootstrap();
+}
+async function bootstrap() {
+  if (!SERVER || !Sync.session) return;
+  try {
+    applyServer(await api('bootstrap', {}));
+    Sync.state = 'ok'; Sync.fetched = {};
+    rerenderCurrent();
+  } catch (e) {
+    if (e.code === 'auth' || e.code === 'forbidden') return needLogin(e.message);
+    Sync.state = 'offline'; toast(e.code === 'network' ? '서버에 연결하지 못했습니다. 저장된 자료로 계속합니다.' : '불러오기 오류: ' + e.message, 'warn', 4000);
+  }
+  renderSync(); flush();
+}
+async function poll() {
+  if (!SERVER || !Sync.session || Sync.busy || document.hidden || sheetOpen('loginBg')) return;
+  try {
+    const r = await api('poll', { since: todayStr(), membersVersion: Sync.membersVersion });
+    r.range = [todayStr(), '9999-12-31'];
+    applyServer(r); Sync.state = 'ok';
+    rerenderCurrent(true);
+  } catch (e) {
+    if (e.code === 'auth' || e.code === 'forbidden') return needLogin(e.message);
+    Sync.state = 'offline';
+  }
+  renderSync();
+  if (Sync.outbox.length) flush();
+}
+/** 내역·집계·내보내기에서 고른 기간을 서버에서 가져옴 (1분 안에 같은 기간은 다시 안 가져옴) */
+async function fetchRange(r) {
+  if (!SERVER || !Sync.session) return false;
+  const key = r ? r.join('~') : 'all';
+  if (Sync.fetched[key] && Date.now() - Sync.fetched[key] < 60000) return false;
+  Sync.fetched[key] = Date.now();
+  try { const res = await api('offerings', { from: r ? r[0] : '', to: r ? r[1] : '' }); mergeOfferings(res.offerings, r); Data.persist(); return true; }
+  catch (e) { delete Sync.fetched[key]; if (e.code === 'auth' || e.code === 'forbidden') needLogin(e.message); return false; }
+}
+function rerenderCurrent(light) {
+  renderToday();
+  if (currentTab === 'list') drawList();
+  else if (currentTab === 'sum') drawSum();
+  else if (currentTab === 'export' && !light) drawExport();
+  else if (currentTab === 'mem' && !sheetOpen('edBg')) renderMembers();
+  else if (currentTab === 'set') renderSettings();
+}
+function renderSync() {
+  const el = $('hdrSync'); if (!el) return;
+  if (!SERVER) { el.textContent = ''; return; }
+  const n = Sync.outbox.length;
+  el.textContent = !Sync.session ? '· 로그인 필요' : n ? `· 전송 대기 ${n}` : Sync.state === 'offline' ? '· 연결 안 됨' : '· 동기화됨';
+  el.style.color = n || Sync.state === 'offline' ? '#ffd33d' : '#9be9a8';
+  if (currentTab === 'set') renderSyncInfo();
+}
+
+/* --- 구글 로그인 --- */
+let gisLoaded = false;
+function needLogin(msg) {
+  Sync.session = null; lsDel(SESSION_KEY); renderSync();
+  $('loginMsg').textContent = msg || '';
+  $('loginBg').classList.add('on');
+  loadGIS();
+}
+function loadGIS() {
+  if (gisLoaded) return renderGBtn();
+  const s = document.createElement('script');
+  s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+  s.onload = () => { gisLoaded = true; renderGBtn(); };
+  s.onerror = () => { $('loginMsg').textContent = '구글 로그인을 불러오지 못했습니다. 인터넷 연결을 확인하세요.'; };
+  document.head.appendChild(s);
+}
+function renderGBtn() {
+  google.accounts.id.initialize({ client_id: CFG.clientId, callback: onGoogleCredential, auto_select: true, use_fedcm_for_prompt: true });
+  google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill', locale: 'ko' });
+}
+async function onGoogleCredential(resp) {
+  $('loginMsg').textContent = '확인 중…';
+  try {
+    const r = await api('login', { idToken: resp.credential });
+    Sync.session = { token: r.token, email: r.email, exp: r.exp }; lsSet(SESSION_KEY, Sync.session);
+    $('loginBg').classList.remove('on'); $('loginMsg').textContent = '';
+    toast(r.email + ' 로 로그인했습니다.', 'ok');
+    await bootstrap();
+  } catch (e) { $('loginMsg').textContent = e.message; }
+}
+
 const offeringById = id => DB.offerings.find(o => o.id === id);
 const memberByCode = code => DB.members.find(m => m.code === code);
 const memberByUid = uid => { const k = normUid(uid); return k ? DB.members.find(m => m.uids.includes(k)) : null; };
@@ -529,7 +738,7 @@ function focusScan() {
 let lastRead = { uid: '', t: 0 };
 function onTagRead(raw) {
   const uid = normUid(raw);
-  if (!uid) return;
+  if (!uid || sheetOpen('loginBg')) return;
   const now = Date.now();
   if (uid === lastRead.uid && now - lastRead.t < 2500) return; // 폰에 대고 있는 동안 중복 인식 방지
   lastRead = { uid, t: now };
@@ -868,7 +1077,8 @@ const rangeLabel = r => r ? (r[0] === r[1] ? r[0] : r[0] + ' ~ ' + r[1]) : '전�
    ========================================================= */
 initPeriod('l', 'today', renderList);
 $('lType').onchange = renderList; $('lQ').oninput = renderList; $('lCancel').onchange = renderList;
-function renderList() {
+function renderList() { drawList(); const p = {List:'l',Sum:'s',Export:'x'}['List']; fetchRange(periodRange(p)).then(ch => { if (ch && currentTab === 'list') drawList(); }); }
+function drawList() {
   const cur = $('lType').value;
   $('lType').innerHTML = '<option value="">모든 헌금</option>' + DB.types.map(t => `<option ${t.name === cur ? 'selected' : ''}>${esc(t.name)}</option>`).join('');
   const r = periodRange('l'), type = $('lType').value, q = $('lQ').value.trim().toUpperCase();
@@ -899,7 +1109,8 @@ function renderList() {
    ========================================================= */
 initPeriod('s', 'month', renderSum);
 $('printBtn').onclick = () => window.print();
-function renderSum() {
+function renderSum() { drawSum(); const p = {List:'l',Sum:'s',Export:'x'}['Sum']; fetchRange(periodRange(p)).then(ch => { if (ch && currentTab === 'sum') drawSum(); }); }
+function drawSum() {
   const r = periodRange('s'), list = DB.offerings.filter(o => isActive(o) && inRange(o, r));
   const total = list.reduce((s, o) => s + Number(o.amount || 0), 0);
   const people = new Set(list.map(o => o.memberCode || ('?' + o.name))).size;
@@ -951,7 +1162,8 @@ function exportRows() {
   }
   return { head, rows, src, range: r };
 }
-function renderExport() {
+function renderExport() { drawExport(); const p = {List:'l',Sum:'s',Export:'x'}['Export']; fetchRange(periodRange(p)).then(ch => { if (ch && currentTab === 'export') drawExport(); }); }
+function drawExport() {
   const { head, rows, src, range } = exportRows();
   const total = src.reduce((s, o) => s + Number(o.amount || 0), 0);
   $('xSum').textContent = `${rangeLabel(range)} · ${src.length}건 · ${won(total)}`;
@@ -1143,15 +1355,22 @@ $('regPrev').onclick = () => { if (REG.idx > 0) { REG.idx--; drawReg(); } };
 /* =========================================================
    설정 · 백업
    ========================================================= */
+function renderSyncInfo() {
+  if (!SERVER) return;
+  $('sUser').textContent = Sync.session ? Sync.session.email : '로그인 안 됨';
+  $('sSync').textContent = (Sync.outbox.length ? `서버 전송 대기 ${Sync.outbox.length}건. ` : '모든 자료가 서버에 저장되었습니다. ') + (Sync.state === 'offline' ? '지금 서버에 연결되지 않습니다. ' : '') + (Sync.lastSync ? `마지막 동기화 ${Sync.lastSync}` : '');
+}
 function renderSettings() {
+  renderSyncInfo();
+  $('setDup').disabled = SERVER;
   $('setDevice').value = DB.settings.device || ''; $('setDup').value = DB.settings.dupMin; $('setAuto').value = DB.settings.autoNext === false ? '0' : '1';
   $('lastExport').textContent = DB.settings.lastExport ? '마지막 전체 백업: ' + DB.settings.lastExport : '아직 전체 백업을 내려받은 적이 없습니다.';
   $('dataInfo').textContent = `교인 ${DB.members.length}명 · 헌금내역 ${DB.offerings.length}건 · 스티커 ${DB.members.reduce((s, m) => s + m.uids.length, 0)}장`;
   $('typeTable').innerHTML = '<tr><th>코드</th><th>헌금종류</th><th class="num">사용</th><th></th></tr>' + DB.types.map((t, i) => {
     const n = DB.offerings.filter(o => o.type === t.name).length;
-    return `<tr><td>${esc(t.code)}</td><td>${esc(t.name)}</td><td class="num">${num(n)}</td><td class="num">${n ? '' : `<button class="sm danger" data-dt="${i}">삭제</button>`}</td></tr>`;
+    return `<tr><td>${esc(t.code)}</td><td>${esc(t.name)}</td><td class="num">${num(n)}</td><td class="num">${n || SERVER ? '' : `<button class="sm danger" data-dt="${i}">삭제</button>`}</td></tr>`;
   }).join('');
-  $('typeTable').querySelectorAll('[data-dt]').forEach(b => b.onclick = () => { DB.types.splice(b.dataset.dt, 1); Data.persist(); renderSettings(); });
+  $('typeTable').querySelectorAll(SERVER ? '[data-none]' : '[data-dt]').forEach(b => b.onclick = () => { DB.types.splice(b.dataset.dt, 1); Data.persist(); renderSettings(); });
 }
 $('setDevice').onchange = () => { DB.settings.device = $('setDevice').value.trim(); Data.persist(); renderToday(); };
 $('setDup').onchange = () => { DB.settings.dupMin = Math.max(0, Number($('setDup').value) || 0); Data.persist(); };
@@ -1235,8 +1454,20 @@ $('importFile').onchange = async e => {
 let lastWide = window.innerWidth >= 900;
 window.addEventListener('resize', () => { const w = window.innerWidth >= 900; if (w !== lastWide) { lastWide = w; if (currentTab === 'list') renderList(); if (currentTab === 'mem') renderMembers(); } });
 if (!storageOK) toast('이 브라우저는 자동 저장이 막혀 있습니다. 작업 후 꼭 전체 백업을 내려받으세요.', 'err', 8000);
-if (!window.SEED_DATA && !DB.members.length) setTimeout(() => toast('교인 데이터가 없습니다. 설정에서 엑셀을 불러오세요.', 'warn', 5000), 300);
-renderNfcBox(); renderMemberPanel(); renderToday(); focusScan();
+if (SERVER) {
+  document.body.classList.add('server');
+  $('sSyncNow').onclick = async () => { Sync.fetched = {}; await bootstrap(); toast('동기화했습니다.', 'ok'); };
+  $('sSheet').onclick = () => { if (Sync.sheetUrl) window.open(Sync.sheetUrl, '_blank', 'noopener'); else toast('먼저 동기화하세요.', 'warn'); };
+  $('sLogout').onclick = () => {
+    if (Sync.outbox.length && !confirm(`아직 서버로 못 보낸 작업이 ${Sync.outbox.length}건 있습니다. 로그아웃하면 다시 로그인할 때까지 전송되지 않습니다. 계속할까요?`)) return;
+    try { google.accounts.id.disableAutoSelect(); } catch (e) {}
+    needLogin('로그아웃했습니다.');
+  };
+  window.addEventListener('online', flush);
+  setInterval(poll, 30000);
+  if (Sync.session && Sync.session.exp > Date.now()) bootstrap(); else needLogin();
+} else if (!window.SEED_DATA && !DB.members.length) setTimeout(() => toast('교인 데이터가 없습니다. 설정에서 엑셀을 불러오세요.', 'warn', 5000), 300);
+renderSync(); renderNfcBox(); renderMemberPanel(); renderToday(); focusScan();
 </script>
 </body>
 </html>
