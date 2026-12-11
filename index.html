@@ -232,7 +232,7 @@ body:not(.server) .server-only{display:none!important}
     <div class="filters"><select id="xPeriod"></select></div>
     <div class="filters" id="xCustom" hidden><input type="date" id="xFrom"><input type="date" id="xTo"></div>
     <div class="seg" id="xFormat" style="margin-bottom:10px">
-      <button data-f="detail" class="on">건별 상세</button>
+      <button data-f="detail" class="on">재정 프로그램 형식</button>
       <button data-f="daytype">날짜·종류별 합계</button>
       <button data-f="memtype">교인·종류별 합계</button>
     </div>
@@ -1147,20 +1147,27 @@ function exportRows() {
     .slice().sort((a, b) => (a.time || '').localeCompare(b.time || ''));
   let head, rows;
   if (xFormat === 'detail') {
-    head = ['일자', '시각', '교인코드', '성명', '헌금코드', '헌금종류', '금액', '비고'];
-    rows = src.map(o => [o.time.slice(0, 10), o.time.slice(11, 16), o.memberCode, o.name, o.typeCode, o.type, Number(o.amount) || 0, o.note || '']);
+    // 재정 프로그램(엑셀)과 같은 열: 날짜 · 구분 · 코드 · 적요 · 이름 · 현금지출 · 확인 · 수입
+    head = ['날짜', '구분', '코드', '적요', '이름', '현금지출', '확인', '수입'];
+    rows = src.map(o => [o.time.slice(0, 10), '수입', o.typeCode === '' ? '' : Number(o.typeCode) || o.typeCode, typeLabel(o.type), o.name, o.cash || '', '', Number(o.amount) || 0]);
   } else if (xFormat === 'daytype') {
-    head = ['일자', '헌금코드', '헌금종류', '건수', '금액'];
+    head = ['날짜', '코드', '적요', '건수', '수입'];
     const m = new Map();
-    src.forEach(o => { const k = o.time.slice(0, 10) + '|' + o.type; if (!m.has(k)) m.set(k, [o.time.slice(0, 10), o.typeCode, o.type, 0, 0]); const x = m.get(k); x[3]++; x[4] += Number(o.amount) || 0; });
+    src.forEach(o => { const k = o.time.slice(0, 10) + '|' + o.type; if (!m.has(k)) m.set(k, [o.time.slice(0, 10), o.typeCode, typeLabel(o.type), 0, 0]); const x = m.get(k); x[3]++; x[4] += Number(o.amount) || 0; });
     rows = [...m.values()].sort((a, b) => a[0].localeCompare(b[0]) || (Number(a[1]) || 99) - (Number(b[1]) || 99));
   } else {
-    head = ['교인코드', '성명', '헌금코드', '헌금종류', '건수', '금액'];
+    head = ['교인코드', '이름', '코드', '적요', '건수', '수입'];
     const m = new Map();
-    src.forEach(o => { const k = (o.memberCode || '?' + o.name) + '|' + o.type; if (!m.has(k)) m.set(k, [o.memberCode, o.name, o.typeCode, o.type, 0, 0]); const x = m.get(k); x[4]++; x[5] += Number(o.amount) || 0; });
+    src.forEach(o => { const k = (o.memberCode || '?' + o.name) + '|' + o.type; if (!m.has(k)) m.set(k, [o.memberCode, o.name, o.typeCode, typeLabel(o.type), 0, 0]); const x = m.get(k); x[4]++; x[5] += Number(o.amount) || 0; });
     rows = [...m.values()].sort((a, b) => String(a[0]).localeCompare(String(b[0])) || (Number(a[2]) || 99) - (Number(b[2]) || 99));
   }
   return { head, rows, src, range: r };
+}
+/** 재정 프로그램 적요: 구글 시트 [헌금종류] 탭 C열 값. 없으면 '주일' → '주일헌금' */
+function typeLabel(name) {
+  const t = typeByName(name);
+  if (t && t.label) return t.label;
+  return !name || /헌금$/.test(name) || name === '기타' ? name : name + '헌금';
 }
 function renderExport() { drawExport(); const p = {List:'l',Sum:'s',Export:'x'}['Export']; fetchRange(periodRange(p)).then(ch => { if (ch && currentTab === 'export') drawExport(); }); }
 function drawExport() {
@@ -1175,7 +1182,7 @@ function drawExport() {
   $('xMark').classList.add('hidden');
 }
 function exportName(ext) {
-  const r = periodRange('x'), kind = { detail: '건별', daytype: '날짜종류별', memtype: '교인종류별' }[xFormat];
+  const r = periodRange('x'), kind = { detail: '재정형식', daytype: '날짜종류별', memtype: '교인종류별' }[xFormat];
   const span = r ? (r[0] === r[1] ? r[0] : r[0] + '_' + r[1]).replace(/-/g, '') : '전체';
   return `헌금수납_${kind}_${span}.${ext}`;
 }
@@ -1214,9 +1221,9 @@ $('xXlsx').onclick = () => {
   const { head, rows, src } = exportRows();
   if (!rows.length) { toast('내보낼 내역이 없습니다.', 'warn'); return; }
   const ws = XLSX.utils.aoa_to_sheet([head].concat(rows));
-  const amtCols = head.map((h, i) => h === '금액' ? i : -1).filter(i => i >= 0);
+  const amtCols = head.map((h, i) => h === '수입' ? i : -1).filter(i => i >= 0);
   rows.forEach((r, ri) => amtCols.forEach(ci => { const c = ws[XLSX.utils.encode_cell({ r: ri + 1, c: ci })]; if (c) c.z = '#,##0'; }));
-  ws['!cols'] = head.map(h => ({ wch: h === '성명' ? 10 : h === '비고' ? 24 : 11 }));
+  ws['!cols'] = head.map(h => ({ wch: h === '적요' ? 22 : h === '코드' || h === '구분' ? 6 : 11 }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '헌금수납');
   XLSX.writeFile(wb, exportName('xlsx')); askMark(src);
 };
@@ -1366,9 +1373,9 @@ function renderSettings() {
   $('setDevice').value = DB.settings.device || ''; $('setDup').value = DB.settings.dupMin; $('setAuto').value = DB.settings.autoNext === false ? '0' : '1';
   $('lastExport').textContent = DB.settings.lastExport ? '마지막 전체 백업: ' + DB.settings.lastExport : '아직 전체 백업을 내려받은 적이 없습니다.';
   $('dataInfo').textContent = `교인 ${DB.members.length}명 · 헌금내역 ${DB.offerings.length}건 · 스티커 ${DB.members.reduce((s, m) => s + m.uids.length, 0)}장`;
-  $('typeTable').innerHTML = '<tr><th>코드</th><th>헌금종류</th><th class="num">사용</th><th></th></tr>' + DB.types.map((t, i) => {
+  $('typeTable').innerHTML = '<tr><th>코드</th><th>헌금종류</th><th>적요(재정)</th><th class="num">사용</th><th></th></tr>' + DB.types.map((t, i) => {
     const n = DB.offerings.filter(o => o.type === t.name).length;
-    return `<tr><td>${esc(t.code)}</td><td>${esc(t.name)}</td><td class="num">${num(n)}</td><td class="num">${n || SERVER ? '' : `<button class="sm danger" data-dt="${i}">삭제</button>`}</td></tr>`;
+    return `<tr><td>${esc(t.code)}</td><td>${esc(t.name)}</td><td class="muted">${esc(typeLabel(t.name))}</td><td class="num">${num(n)}</td><td class="num">${n || SERVER ? '' : `<button class="sm danger" data-dt="${i}">삭제</button>`}</td></tr>`;
   }).join('');
   $('typeTable').querySelectorAll(SERVER ? '[data-none]' : '[data-dt]').forEach(b => b.onclick = () => { DB.types.splice(b.dataset.dt, 1); Data.persist(); renderSettings(); });
 }
