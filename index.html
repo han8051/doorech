@@ -761,6 +761,7 @@ async function startNFC(fromGesture) {
     NFC.reader = new NDEFReader();
     await NFC.reader.scan();
     NFC.state = 'on';
+    setTimeout(() => { if (sheetOpen('regBg') && REG.running) drawReg(); }, 0);
     NFC.reader.onreading = ev => onTagRead(ev.serialNumber);
     NFC.reader.onreadingerror = () => toast('스티커를 읽지 못했습니다. 다시 대 주세요.', 'err');
     keepAwake();
@@ -774,6 +775,13 @@ async function keepAwake() {
   try { if ('wakeLock' in navigator && !NFC.wake) { NFC.wake = await navigator.wakeLock.request('screen'); NFC.wake.addEventListener('release', () => { NFC.wake = null; }); } } catch (e) {}
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && NFC.state === 'on') keepAwake(); });
+function nfcUnsupportedText() {
+  const why = location.protocol !== 'https:' ? '파일로 열었거나 https 주소가 아닙니다.'
+    : !/Android/i.test(navigator.userAgent) ? '안드로이드폰이 아닙니다 (아이폰은 웹에서 NFC를 읽을 수 없습니다).'
+    : !/Chrome\//.test(navigator.userAgent) || /SamsungBrowser|Whale|NAVER/i.test(navigator.userAgent) ? '크롬이 아닌 브라우저입니다. 크롬 앱으로 여세요.'
+    : '크롬을 최신 버전으로 업데이트해 주세요.';
+  return `<span class="muted">이 화면에서는 폰 NFC를 쓸 수 없습니다. ${why}<br>안드로이드 <b>크롬</b>에서 https://han8051.github.io/doorech/ 로 여세요.</span>`;
+}
 function renderNfcBox() {
   const box = $('nfcBox');
   if (NFC.supported) {
@@ -785,12 +793,16 @@ function renderNfcBox() {
     if ($('nfcStart')) $('nfcStart').onclick = () => startNFC(true);
   } else if (isTouch) {
     box.classList.remove('hidden');
-    box.innerHTML = '<div class="muted">이 화면에서는 폰 NFC를 쓸 수 없습니다.<br>안드로이드 크롬에서 https 주소(GitHub)로 열면 스티커로 수납할 수 있습니다. 지금은 이름으로 찾아 수납하세요.</div>';
+    box.innerHTML = '<div>' + nfcUnsupportedText() + '<br><span class="muted">지금은 이름으로 찾아 수납하세요.</span></div>';
   } else {
     box.classList.add('hidden');
   }
   $('scan').classList.toggle('hidden', isTouch);
-  $('mdNfcHint').classList.toggle('hidden', NFC.state !== 'on');
+  const hint = $('mdNfcHint');
+  hint.classList.toggle('hidden', !isTouch && NFC.state !== 'on');
+  hint.innerHTML = NFC.state === 'on' ? '<span class="pulse"></span>지금 스티커를 대면 이 교인에게 추가됩니다'
+    : NFC.supported ? '<button class="blue" type="button" style="width:100%" onclick="startNFC(true)">NFC 켜기 (스티커 읽기)</button>'
+    : nfcUnsupportedText();
   $('mdUidInput').classList.toggle('hidden', isTouch);
   $('regUidInput').classList.toggle('hidden', isTouch);
 }
@@ -1318,7 +1330,7 @@ $('mdDelete').onclick = () => {
 let REG = { running: false, list: [], idx: 0, done: 0, skipped: 0 };
 $('regStart').onclick = () => { $('regSetup').classList.remove('hidden'); $('regRun').classList.add('hidden'); REG.running = false; openSheet('regBg'); };
 $('regClose').onclick = () => { REG.running = false; closeSheet('regBg'); renderMembers(); if (REG.done) toast(`스티커 ${REG.done}장을 등록했습니다.`, 'ok'); };
-$('regGo').onclick = () => {
+$('regGo').onclick = async () => {
   let list = DB.members.slice();
   const scope = $('regScope').value;
   if (scope === 'nocard') list = list.filter(m => !m.uids.length);
@@ -1330,7 +1342,7 @@ $('regGo').onclick = () => {
   if (from) { idx = list.findIndex(m => m.name === from || m.code.toUpperCase() === from.toUpperCase()); if (idx < 0) idx = list.findIndex(m => m.name.includes(from)); if (idx < 0) { toast('시작할 교인을 대상 목록에서 찾지 못했습니다.', 'err'); return; } }
   REG = { running: true, list, idx, done: 0, skipped: 0 };
   $('regSetup').classList.add('hidden'); $('regRun').classList.remove('hidden');
-  if (NFC.supported && NFC.state !== 'on') startNFC(true);
+  if (NFC.supported && NFC.state !== 'on') await startNFC(true);
   drawReg();
 };
 function drawReg() {
@@ -1344,7 +1356,9 @@ function drawReg() {
   $('regProg').textContent = `${REG.idx + 1} / ${REG.list.length}`;
   $('regName').textContent = m.name;
   $('regSub').innerHTML = `${esc(m.role || '')} · ${esc(m.code)}${m.uids.length ? ` · 이미 ${m.uids.length}장 등록됨` : ''}${sameNameCount(m.name) > 1 ? ' · <b style="color:var(--warn)">동명이인</b>' : ''}`;
-  $('regWait').innerHTML = NFC.state === 'on' || !isTouch ? '<span class="pulse"></span>이 분 봉투의 스티커를 대세요' : '<span class="muted">이 화면에서는 폰 NFC를 쓸 수 없습니다</span>';
+  $('regWait').innerHTML = NFC.state === 'on' || !isTouch ? '<span class="pulse"></span>이 분 봉투의 스티커를 대세요'
+    : NFC.supported ? '<button class="blue" type="button" style="width:100%;min-height:54px" onclick="startNFC(true)">NFC 켜기</button>'
+    : nfcUnsupportedText();
   $('regStat').textContent = `등록 ${REG.done}명 · 건너뜀 ${REG.skipped}명`;
   if (!isTouch) setTimeout(() => $('regUidInput').focus(), 0);
 }
