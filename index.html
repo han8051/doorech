@@ -215,6 +215,7 @@ body:not(.server) .server-only{display:none!important}
 
 <!-- ================= 집계 ================= -->
 <section class="tab" id="tab-sum">
+  <button class="sm mobile-only subBack" style="margin-bottom:10px">‹ 더보기</button>
   <div class="filters"><select id="sPeriod"></select><button class="no-print desk-only" id="printBtn" style="flex:none">인쇄</button></div>
   <div class="filters" id="sCustom" hidden><input type="date" id="sFrom"><input type="date" id="sTo"></div>
   <div class="kpis" id="kpis"></div>
@@ -226,6 +227,7 @@ body:not(.server) .server-only{display:none!important}
 
 <!-- ================= 재정 내보내기 ================= -->
 <section class="tab" id="tab-export">
+  <button class="sm mobile-only subBack" style="margin-bottom:10px">‹ 더보기</button>
   <div class="card">
     <h2>재정 프로그램으로 내보내기</h2>
     <p class="muted" style="margin-top:0">기간을 고르고 [복사하기]를 누른 뒤 재정 프로그램(엑셀)에 붙여넣거나, 파일로 내려받으세요. 취소된 건은 빠집니다.</p>
@@ -344,7 +346,7 @@ body:not(.server) .server-only{display:none!important}
 <!-- 숫자 키패드 -->
 <div class="sheet-bg" id="kpBg">
   <div class="sheet">
-    <div class="row"><h2 class="grow" id="kpTitle" style="margin:0">금액</h2><button class="ghost" id="kpClose">닫기</button></div>
+    <div class="row"><h2 class="grow" id="kpTitle" style="margin:0">금액</h2><button class="sm" id="kpClose">✕ 닫기</button></div>
     <div class="kp-display" id="kpDisp">0</div>
     <div class="muted" id="kpDef" style="text-align:right;margin:-4px 0 10px"></div>
     <div class="kp-quick">
@@ -363,7 +365,7 @@ body:not(.server) .server-only{display:none!important}
 <!-- 교인 편집 -->
 <div class="sheet-bg" id="edBg">
   <div class="sheet">
-    <div class="row"><h2 class="grow" id="mdTitle" style="margin:0">교인 정보</h2><button class="ghost" id="mdCancel">닫기</button></div>
+    <div class="row"><h2 class="grow" id="mdTitle" style="margin:0">교인 정보</h2><button class="sm" id="mdCancel">✕ 닫기</button></div>
     <div class="form-grid" style="margin-top:10px">
       <label>교인코드</label><input id="mdCode">
       <label>성명</label><input id="mdName">
@@ -382,6 +384,7 @@ body:not(.server) .server-only{display:none!important}
     <input id="mdUidInput" class="scan" style="margin-top:8px" placeholder="리더기에 스티커를 대거나 번호 입력 후 Enter" autocomplete="off">
     <div class="row" style="margin-top:18px">
       <button class="danger" id="mdDelete">삭제</button><span class="grow"></span>
+      <button id="mdCancel2" style="min-width:90px">취소</button>
       <button class="primary" id="mdSave" style="min-width:120px">저장</button>
     </div>
   </div>
@@ -390,7 +393,7 @@ body:not(.server) .server-only{display:none!important}
 <!-- 연속 등록 -->
 <div class="sheet-bg" id="regBg">
   <div class="sheet">
-    <div class="row"><h2 class="grow" style="margin:0">스티커 연속 등록</h2><button class="ghost" id="regClose">끝내기</button></div>
+    <div class="row"><h2 class="grow" style="margin:0">스티커 연속 등록</h2><button class="sm" id="regClose">끝내기</button></div>
     <div id="regSetup">
       <p class="muted">교인 순서대로 이름이 나오면 그 사람 봉투의 스티커를 대세요. 등록되면 자동으로 다음 사람으로 넘어갑니다.</p>
       <div class="form-grid">
@@ -415,7 +418,7 @@ body:not(.server) .server-only{display:none!important}
 <!-- 미등록 스티커 -->
 <div class="sheet-bg" id="unBg">
   <div class="sheet">
-    <div class="row"><h2 class="grow" style="margin:0">등록되지 않은 스티커</h2><button class="ghost" id="unClose">닫기</button></div>
+    <div class="row"><h2 class="grow" style="margin:0">등록되지 않은 스티커</h2><button class="sm" id="unClose">✕ 닫기</button></div>
     <p class="muted">번호 <b id="unUid" style="font-family:monospace"></b><br>이 스티커를 붙인 봉투의 교인을 찾아 등록하세요.</p>
     <input id="unSearch" placeholder="교인 이름 또는 코드" autocomplete="off">
     <div id="unResults" class="results"></div>
@@ -706,19 +709,73 @@ function beep(ok) {
   } catch (e) {}
 }
 const sheets = ['kpBg', 'edBg', 'regBg', 'unBg'];
-function openSheet(id) { $(id).classList.add('on'); }
-function closeSheet(id) { $(id).classList.remove('on'); focusScan(); }
+/* 창(시트)을 열 때마다 브라우저 기록을 한 칸 쌓아서, 폰의 [뒤로]가 앱을 끄지 않고 창을 닫게 함 */
+const sheetStack = [];
+let skipPop = 0, lastExitWarn = 0;
+function openSheet(id) {
+  if (sheetOpen(id)) return;
+  $(id).classList.add('on'); sheetStack.push(id);
+  history.pushState({ sheet: id }, '');
+}
+function closeSheet(id) {
+  if (!sheetOpen(id)) return;
+  $(id).classList.remove('on');
+  const i = sheetStack.lastIndexOf(id);
+  if (i >= 0) { sheetStack.splice(i, 1); skipPop++; history.back(); }
+  afterClose(id); focusScan();
+}
 function sheetOpen(id) { return $(id).classList.contains('on'); }
-sheets.forEach(id => $(id).addEventListener('click', e => { if (e.target.id === id && id !== 'regBg') closeSheet(id); }));
+/** 사용자가 닫으려 할 때 (닫기·취소 버튼, 바깥 누르기, 폰 뒤로). 편집 중인 내용이 있으면 물어봄 */
+function tryClose(id) {
+  if (id === 'edBg' && edDirty() && !confirm('바꾼 내용을 저장하지 않고 닫을까요?')) return false;
+  closeSheet(id); return true;
+}
+function afterClose(id) {
+  if (id === 'edBg') ED = null;
+  if (id === 'regBg') {
+    REG.running = false; renderMembers();
+    if (REG.done) toast(`스티커 ${REG.done}장을 등록했습니다.`, 'ok');
+    REG.done = 0;
+  }
+}
+sheets.forEach(id => $(id).addEventListener('click', e => { if (e.target.id === id && id !== 'regBg') tryClose(id); }));
+window.addEventListener('popstate', () => {
+  if (skipPop) { skipPop--; return; }
+  const id = sheetStack[sheetStack.length - 1];
+  if (id) {
+    if (id === 'edBg' && edDirty() && !confirm('바꾼 내용을 저장하지 않고 닫을까요?')) { history.pushState({ sheet: id }, ''); return; }
+    sheetStack.pop(); $(id).classList.remove('on'); afterClose(id); focusScan(); return;
+  }
+  if (sheetOpen('loginBg')) return;
+  if (subOf && (currentTab === 'sum' || currentTab === 'export')) { const p = subOf; subOf = null; navDepth = Math.max(0, navDepth - 1); showTab(p, true); return; }
+  if (currentTab !== 'pay') { navDepth = 0; subOf = null; showTab('pay', true); return; }
+  if (Date.now() - lastExitWarn > 2500) {
+    lastExitWarn = Date.now();
+    toast('뒤로 버튼을 한 번 더 누르면 앱이 닫힙니다.', 'info', 2500);
+    history.pushState({ guard: 1 }, '');
+  } else history.back();
+});
+document.querySelectorAll('.subBack').forEach(b => b.onclick = () => { if (subOf) history.back(); else showTab('set'); });
+history.replaceState({ root: 1 }, '');
+history.pushState({ guard: 1 }, '');
 
 /* ---------------- 탭 ---------------- */
 let currentTab = 'pay';
 document.querySelectorAll('[data-tab]').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
 document.querySelectorAll('[data-go]').forEach(b => b.addEventListener('click', () => {
-  showTab(b.dataset.go);
+  showTab(b.dataset.go, false, currentTab === 'set');
   if (b.id === 'todayLink') { $('lPeriod').value = 'today'; renderList(); }
 }));
-function showTab(name) {
+/* 화면 이동 기록: 수납 → 다른 탭 (1칸), 더보기 → 집계·내보내기 (1칸 더).
+   폰의 [뒤로]는 집계·내보내기 → 더보기 → 수납 순서로 돌아감 */
+let navDepth = 0, subOf = null;
+function showTab(name, fromBack, viaMore) {
+  if (!fromBack && name !== currentTab) {
+    if (name === 'pay') { if (navDepth) { skipPop++; history.go(-navDepth); navDepth = 0; } subOf = null; }
+    else if (currentTab === 'pay') { history.pushState({ tab: name }, ''); navDepth = 1; subOf = null; }
+    else if (viaMore) { history.pushState({ tab: name }, ''); navDepth++; subOf = currentTab; }
+    else subOf = null;
+  }
   currentTab = name;
   const mobileOf = { sum: 'set', export: 'set' };
   document.querySelectorAll('#topnav button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
@@ -1280,8 +1337,15 @@ function openEditor(m) {
   $('mdDelete').classList.toggle('hidden', !m);
   $('roleList').innerHTML = [...new Set(DB.members.map(x => x.role).filter(Boolean))].map(r => `<option>${esc(r)}</option>`).join('');
   drawEditor(); openSheet('edBg');
+  ED.snap = edSnapshot();
   if (!isTouch) setTimeout(() => (m ? $('mdUidInput') : $('mdName')).focus(), 0);
 }
+function edSnapshot() {
+  if (!ED) return '';
+  return JSON.stringify([$('mdCode').value.trim(), $('mdName').value.trim(), $('mdRole').value.trim(), $('mdStatus').value.trim(), $('mdMemo').value.trim(),
+    ED.defaults.filter(d => d.amount > 0).map(d => d.type + ':' + d.amount), ED.uids]);
+}
+function edDirty() { return !!ED && sheetOpen('edBg') && edSnapshot() !== ED.snap; }
 function drawEditor() {
   $('mdDefaults').innerHTML = ED.defaults.length ? ED.defaults.map((d, i) => `<tr>
       <td><select class="edType" data-i="${i}">${DB.types.map(t => `<option ${t.name === d.type ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></td>
@@ -1304,7 +1368,8 @@ function addUidToEditor(uid) {
   if (ED.uids.includes(uid)) { toast('이미 추가된 스티커입니다.', 'info'); return; }
   ED.uids.push(uid); beep(true); drawEditor(); toast('스티커를 추가했습니다. [저장]을 눌러야 반영됩니다.', 'ok');
 }
-$('mdCancel').onclick = () => { closeSheet('edBg'); ED = null; };
+$('mdCancel').onclick = () => tryClose('edBg');
+$('mdCancel2').onclick = () => tryClose('edBg');
 $('mdSave').onclick = () => {
   const code = $('mdCode').value.trim().toUpperCase(), name = $('mdName').value.trim();
   if (!code || !name) { toast('교인코드와 성명은 꼭 입력하세요.', 'err'); return; }
@@ -1314,7 +1379,7 @@ $('mdSave').onclick = () => {
   const m = ED.orig || {}, oldCode = m.code;
   Object.assign(m, { code, name, role: $('mdRole').value.trim(), status: $('mdStatus').value.trim(), memo: $('mdMemo').value.trim(), defaults, uids: ED.uids.slice() });
   Data.saveMember(m, ED.isNew, oldCode);
-  closeSheet('edBg'); ED = null; toast('저장했습니다.', 'ok');
+  closeSheet('edBg'); toast('저장했습니다.', 'ok');
   if (P && P.member === m) selectMember(m, P.method);
   if (currentTab === 'mem') renderMembers();
 };
@@ -1323,13 +1388,13 @@ $('mdDelete').onclick = () => {
   const n = DB.offerings.filter(o => o.memberCode === m.code).length;
   if (!confirm(`${m.name} (${m.code}) 님을 명부에서 삭제할까요?` + (n ? `\n헌금내역 ${n}건은 그대로 남습니다.` : ''))) return;
   Data.deleteMember(m); if (P && P.member === m) { P = null; renderMemberPanel(); }
-  closeSheet('edBg'); ED = null; renderMembers(); toast('삭제했습니다.', 'warn');
+  closeSheet('edBg'); renderMembers(); toast('삭제했습니다.', 'warn');
 };
 
 /* --- 스티커 연속 등록 --- */
 let REG = { running: false, list: [], idx: 0, done: 0, skipped: 0 };
 $('regStart').onclick = () => { $('regSetup').classList.remove('hidden'); $('regRun').classList.add('hidden'); REG.running = false; openSheet('regBg'); };
-$('regClose').onclick = () => { REG.running = false; closeSheet('regBg'); renderMembers(); if (REG.done) toast(`스티커 ${REG.done}장을 등록했습니다.`, 'ok'); };
+$('regClose').onclick = () => closeSheet('regBg');
 $('regGo').onclick = async () => {
   let list = DB.members.slice();
   const scope = $('regScope').value;
