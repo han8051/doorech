@@ -1187,7 +1187,10 @@ function drawSum() {
     <div class="kpi"><div class="muted">건수</div><div class="v">${num(list.length)}건</div></div>
     <div class="kpi"><div class="muted">헌금한 교인</div><div class="v">${num(people)}명</div></div>
     <div class="kpi"><div class="muted">기간</div><div class="v" style="font-size:15px">${rangeLabel(r)}</div></div>`;
-  const byType = DB.types.map(t => { const l = list.filter(o => o.type === t.name); return { code: t.code, name: t.name, cnt: l.length, sum: l.reduce((s, o) => s + Number(o.amount || 0), 0) }; });
+  // [헌금종류] 탭에 없는 종류(시트에 직접 넣은 것)도 빠지지 않게 함께 셈
+  const known = DB.types.map(t => ({ code: t.code, name: t.name }));
+  [...new Set(list.map(o => o.type))].filter(n => n && !known.some(k => k.name === n)).forEach(n => known.push({ code: (list.find(o => o.type === n) || {}).typeCode || '', name: n }));
+  const byType = known.map(t => { const l = list.filter(o => o.type === t.name); return { code: t.code, name: t.name, cnt: l.length, sum: l.reduce((s, o) => s + Number(o.amount || 0), 0) }; });
   const max = Math.max(1, ...byType.map(x => x.sum));
   $('typeSum').innerHTML = '<tr><th>코드</th><th>헌금종류</th><th class="num">건수</th><th class="num">금액</th><th style="width:60px"></th></tr>' +
     byType.map(x => `<tr><td>${esc(x.code)}</td><td>${esc(x.name)}</td><td class="num">${num(x.cnt)}</td><td class="num">${num(x.sum)}</td><td><div class="bar" style="width:${Math.round(x.sum / max * 100)}%"></div></td></tr>`).join('') +
@@ -1195,7 +1198,7 @@ function drawSum() {
   const map = new Map();
   list.forEach(o => { const k = o.memberCode || ('?' + o.name); if (!map.has(k)) map.set(k, { code: o.memberCode, name: o.name, by: {}, sum: 0 }); const x = map.get(k); x.by[o.type] = (x.by[o.type] || 0) + Number(o.amount || 0); x.sum += Number(o.amount || 0); });
   const rows = [...map.values()].sort((a, b) => b.sum - a.sum);
-  const cols = DB.types.map(t => t.name).filter(n => rows.some(x => x.by[n]));
+  const cols = known.map(t => t.name).filter(n => rows.some(x => x.by[n]));
   $('memSum').innerHTML = `<tr><th>성명</th>${cols.map(c => `<th class="num">${esc(c)}</th>`).join('')}<th class="num">합계</th></tr>` +
     (rows.length ? rows.map(x => `<tr><td style="white-space:nowrap">${esc(x.name)} <span class="muted">${esc(x.code || '미연결')}</span></td>${cols.map(c => `<td class="num">${x.by[c] ? num(x.by[c]) : ''}</td>`).join('')}<td class="num"><b>${num(x.sum)}</b></td></tr>`).join('')
       : `<tr><td class="muted" colspan="${cols.length + 2}" style="text-align:center;padding:20px">내역이 없습니다.</td></tr>`);
