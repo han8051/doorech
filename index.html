@@ -189,10 +189,12 @@ body:not(.server) .server-only{display:none!important}
       <div class="card">
         <div id="nfcBox" class="nfc-box hidden"></div>
         <input id="scan" class="scan hidden" autocomplete="off" placeholder="리더기에 스티커를 대세요">
+        <!-- 수납일·헌금종류: 주일이 지난 뒤 입력할 때 고름. 스티커에 헌금종류가 있으면 스티커 종류가 우선 -->
         <div class="row" style="margin-top:10px">
           <label class="muted" style="white-space:nowrap">수납일</label><input type="date" id="payDate" style="min-width:0">
-          <select id="fixType" style="min-width:0" title="헌금종류 고정"></select>
+          <button type="button" class="sm" id="payToday" style="flex:none">오늘</button>
         </div>
+        <select id="fixType" style="margin-top:8px" title="이름으로 찾을 때 이 헌금종류로 입력"></select>
         <div id="payModeNote" class="note hidden" style="margin-top:4px"></div>
         <input id="search" style="margin-top:10px" autocomplete="off" placeholder="이름 · 교인번호 · 직분으로 찾기">
         <div id="results" class="results"></div>
@@ -1017,12 +1019,12 @@ function isBackdated() { return payDay() !== todayStr(); }
 function fixedType() { return $('fixType').value; }
 function drawPayMode() {
   const cur = $('fixType').value;
-  $('fixType').innerHTML = '<option value="">헌금종류: 자동</option>' + DB.types.map(t => `<option value="${esc(t.name)}">${esc(t.name)}만 입력</option>`).join('');
+  $('fixType').innerHTML = '<option value="">헌금종류: 기본 헌금 (자동)</option>' + DB.types.map(t => `<option value="${esc(t.name)}">헌금종류: ${esc(t.name)}</option>`).join('');
   $('fixType').value = DB.types.some(t => t.name === cur) ? cur : '';
   if (!$('payDate').value) $('payDate').value = todayStr();
   const notes = [];
   if (isBackdated()) notes.push(`지난 날짜(${payDay()})로 입력 중입니다`);
-  if (fixedType()) notes.push(`${fixedType()}만 입력합니다${isTouch ? '' : ' · 이름 Enter → 금액 Enter로 바로 처리'}`);
+  if (fixedType()) notes.push(`이름으로 찾으면 ${fixedType()}로 입력합니다 (봉투 스티커는 스티커의 헌금종류)${isTouch ? '' : ' · 이름 Enter → 금액 Enter로 바로 처리'}`);
   $('payModeNote').textContent = notes.join(' · ');
   $('payModeNote').classList.toggle('hidden', !notes.length);
   $('payDate').style.background = isBackdated() ? '#fff8c5' : '';
@@ -1030,6 +1032,7 @@ function drawPayMode() {
 }
 $('payDate').onchange = () => { payDateManual = $('payDate').value !== todayStr(); drawPayMode(); renderToday(); if (P) renderMemberPanel(); focusScan(); };
 $('fixType').onchange = () => { drawPayMode(); focusScan(); };
+$('payToday').onclick = () => { $('payDate').value = todayStr(); payDateManual = false; drawPayMode(); renderToday(); if (P) renderMemberPanel(); focusScan(); };
 // 일부러 지난 날짜를 고른 게 아니면, 자정이 지났을 때 수납일을 오늘로 바꿈
 setInterval(() => { if (!payDateManual && $('payDate').value !== todayStr()) { $('payDate').value = todayStr(); drawPayMode(); } }, 60000);
 function pTotal() { return P.items.filter(i => i.on).reduce((s, i) => s + (Number(i.amount) || 0), 0); }
