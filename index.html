@@ -133,6 +133,17 @@ tr.canceled td.act{text-decoration:none}
 .tchips button.on{background:var(--navy);border-color:var(--navy);color:#fff}
 .tchips button.has{border-color:#9be9a8;background:#f0fff4}
 .tchips button.on.has{background:var(--navy);color:#fff}
+.tpick{border:1px solid var(--line,#ddd);border-radius:10px;margin-top:6px;overflow:hidden}
+.tpick .tp{display:flex;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid #eee;min-height:46px}
+.tpick .tp:first-child{border-top:0}
+.tpick .tp.on{background:#eef4ff}
+.tpick .tp label{flex:1;font-size:16px;display:flex;align-items:center;justify-content:flex-start;gap:10px;cursor:pointer;margin:0;padding:0;text-align:left;white-space:nowrap;color:inherit;font-weight:normal}
+.tpick .tp label input{flex:none;width:24px;height:24px;min-height:0;margin:0}
+.tpick .tp input.tpAmt{width:130px;text-align:right;font-size:17px;padding:6px 8px}
+.tpick .tp input.tpAmt:disabled{background:#f6f6f6;color:#aaa}
+.tpsum{font-size:14px;margin-top:6px}
+.stk .lbl{flex:1;min-width:0;cursor:pointer}
+.stk .lbl .u{display:block;font-size:12px}
 .stk{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
 .stk .u{font-family:monospace;color:var(--muted);font-size:12px}
 .reg-type{display:inline-block;background:var(--navy);color:#fff;border-radius:14px;padding:3px 14px;font-size:16px;font-weight:bold}
@@ -395,8 +406,9 @@ body:not(.server) .server-only{display:none!important}
     <h2 style="margin:18px 0 4px;font-size:16px">기본 헌금 <span class="muted" style="font-weight:normal">스티커를 대면 자동으로 채워짐</span></h2>
     <table class="items" id="mdDefaults"></table>
     <div class="chips" id="mdChips"></div>
-    <h2 style="margin:18px 0 4px;font-size:16px">봉투 스티커 <span class="muted" style="font-weight:normal">봉투 종류를 누르고 그 봉투의 스티커를 대세요</span></h2>
-    <div class="tchips" id="mdTypes"></div>
+    <h2 style="margin:18px 0 4px;font-size:16px">봉투 스티커 <span class="muted" style="font-weight:normal">헌금종류를 체크하고 금액을 넣은 뒤 스티커를 대세요 (여러 개 가능)</span></h2>
+    <div id="mdTypes"></div>
+    <div class="tpsum" id="mdSum"></div>
     <div id="mdUids" style="margin-top:8px"></div>
     <div id="mdNfcHint" class="nfc-box live" style="margin-top:8px;padding:10px"><span class="pulse"></span>지금 스티커를 대면 이 교인에게 추가됩니다</div>
     <input id="mdUidInput" class="scan" style="margin-top:8px" placeholder="리더기에 스티커를 대거나 번호 입력 후 Enter" autocomplete="off">
@@ -413,9 +425,10 @@ body:not(.server) .server-only{display:none!important}
   <div class="sheet">
     <div class="row"><h2 class="grow" style="margin:0">스티커 연속 등록</h2><button class="sm" id="regClose">끝내기</button></div>
     <div id="regSetup">
-      <p class="muted">봉투 종류를 고르고 시작하면 교인 순서대로 이름이 나옵니다. 그 사람의 그 봉투 스티커를 대면 등록되고 다음 사람으로 넘어갑니다.</p>
-      <div class="form-grid">
-        <label>봉투 종류</label><select id="regType"></select>
+      <p class="muted">헌금종류를 체크하고(여러 개 가능) 시작하면 교인 순서대로 이름이 나옵니다. 그 사람의 봉투 스티커를 대면 등록되고 다음 사람으로 넘어갑니다. 금액을 비우면 각 교인의 기본 헌금액이 쓰입니다.</p>
+      <div id="regTypes"></div>
+      <div class="tpsum muted" id="regSum"></div>
+      <div class="form-grid" style="margin-top:10px">
         <label>대상</label><select id="regScope"><option value="nocard">이 봉투 스티커가 없는 교인만</option><option value="all">전체 교인</option></select>
         <label>순서</label><select id="regOrder"><option value="code">교인코드 순</option><option value="name">이름 가나다순</option></select>
         <label>시작</label><input id="regFrom" placeholder="처음부터 (이름이나 코드 입력 시 그 사람부터)">
@@ -439,8 +452,9 @@ body:not(.server) .server-only{display:none!important}
 <div class="sheet-bg" id="unBg">
   <div class="sheet">
     <div class="row"><h2 class="grow" style="margin:0">등록되지 않은 스티커</h2><button class="sm" id="unClose">✕ 닫기</button></div>
-    <p class="muted">번호 <b id="unUid" style="font-family:monospace"></b><br>① 어떤 봉투인지 고르고 ② 교인을 찾아 누르세요.</p>
-    <div class="tchips" id="unTypes"></div>
+    <p class="muted">번호 <b id="unUid" style="font-family:monospace"></b><br>① 이 스티커로 낼 헌금종류를 체크하고 금액을 넣고 (여러 개 가능, 금액을 비우면 그 교인의 기본 헌금액) ② 교인을 찾아 누르세요.</p>
+    <div id="unTypes"></div>
+    <div class="tpsum muted" id="unSum"></div>
     <input id="unSearch" style="margin-top:10px" placeholder="교인 이름 또는 코드" autocomplete="off">
     <div id="unResults" class="results"></div>
   </div>
@@ -493,10 +507,18 @@ if (SERVER) {
   DB = lsGet(LS_KEY) || seedDB();
   DB.settings = Object.assign({ dupMin: 5, device: '', lastExport: '', autoNext: true }, DB.settings || {});
 }
-/* 스티커: [{uid, type}] — type이 비어 있으면 개인 카드(그 교인의 기본 헌금 전체) */
+/* 스티커: {uid, items:[{type, amount}]} — 대면 items가 한꺼번에 들어감. amount 0 = 그 교인의 기본 헌금액
+   items가 비어 있으면 개인 카드(그 교인의 기본 헌금 전체). type은 화면 표시용 (종류를 이은 글자) */
+function stickerItems(s) {
+  if (Array.isArray(s.items)) return s.items.map(i => ({ type: String(i.type || '').trim(), amount: parseAmt(i.amount) })).filter(i => i.type);
+  const ts = String(s.type || '').split(/\s*[\/,·]\s*/).map(x => x.trim()).filter(Boolean);
+  const am = Array.isArray(s.amounts) ? s.amounts : String(s.amounts == null ? '' : s.amounts).split('/');
+  return ts.map((type, k) => ({ type, amount: parseAmt(am[k]) }));
+}
+function normSticker(s) { const items = stickerItems(s); return { uid: normUid(s.uid), items, type: items.map(i => i.type).join(', ') }; }
 const normMember = m => {
   const st = m.stickers || (m.uids || []).map(u => ({ uid: u, type: '' }));
-  Object.assign(m, { stickers: st.map(s => ({ uid: normUid(s.uid), type: s.type || '' })).filter(s => s.uid),
+  Object.assign(m, { stickers: st.map(normSticker).filter(s => s.uid),
     defaults: m.defaults || [], role: m.role || '', status: m.status || '', family: m.family || '', memo: m.memo || '' });
   delete m.uids;
   return m;
@@ -563,10 +585,11 @@ const Data = {
     const t = fmtDT(new Date()).slice(0, 16); ids.forEach(id => { const o = offeringById(id); if (o) o.exported = t; }); this.persist();
     for (let i = 0; i < ids.length; i += 200) queue('update', { ids: ids.slice(i, i + 200), op: 'exported', value: t });
   },
-  addUid(member, uid, type) {
-    const ex = member.stickers.find(s => s.uid === uid);
-    if (ex) ex.type = type || ''; else member.stickers.push({ uid, type: type || '' });
-    this.persist(); queue('addUid', { code: member.code, uid, type: type || '' });
+  addUid(member, uid, items) {
+    const s = normSticker({ uid, items: items || [] });
+    const ex = member.stickers.find(x => x.uid === s.uid);
+    if (ex) Object.assign(ex, s); else member.stickers.push(s);
+    this.persist(); queue('addUid', { code: member.code, uid: s.uid, items: s.items, type: s.type });
   },
   saveMember(m, isNew, oldCode) {
     if (isNew) DB.members.push(m);
@@ -726,6 +749,35 @@ function stickerOf(uid) {
 }
 const memberByUid = uid => { const h = stickerOf(uid); return h ? h.m : null; };
 const stickerLabel = type => type || '개인 카드';
+/** 스티커 설명: "주일 10,000 · 십일조(기본)" */
+const stickerText = (s, m) => !s.items.length ? '개인 카드 (기본 헌금 전체)'
+  : s.items.map(i => { const d = m && m.defaults.find(x => x.type === i.type); return i.type + ' ' + (i.amount ? num(i.amount) : d ? num(d.amount) + '(기본)' : '금액 없음'); }).join(' · ');
+const sameItems = (a, b) => JSON.stringify(a.map(i => [i.type, i.amount])) === JSON.stringify(b.map(i => [i.type, i.amount]));
+
+/* 헌금종류 고르기 (여러 개 체크 + 금액). 금액을 비우면 그 교인의 기본 헌금액 */
+function pickNew() { return { sel: {} }; }
+function pickItems(pk) { return DB.types.filter(t => pk.sel[t.name] && pk.sel[t.name].on).map(t => ({ type: t.name, amount: pk.sel[t.name].amount || 0 })); }
+function pickSet(pk, items) { pk.sel = {}; (items || []).forEach(i => { pk.sel[i.type] = { on: true, amount: i.amount || 0 }; }); }
+function drawPicker(el, pk, member, onChange) {
+  el.classList.add('tpick');
+  el.innerHTML = DB.types.map(t => {
+    const s = pk.sel[t.name] || {}, d = member && member.defaults.find(x => x.type === t.name);
+    return `<div class="tp ${s.on ? 'on' : ''}"><label><input type="checkbox" class="chk tpOn" data-t="${esc(t.name)}" ${s.on ? 'checked' : ''}>${esc(t.name)}</label>
+      <input class="tpAmt" data-t="${esc(t.name)}" inputmode="numeric" value="${s.amount ? num(s.amount) : ''}" placeholder="${d ? '기본 ' + num(d.amount) : member ? '금액' : '기본금액'}" ${s.on ? '' : 'disabled'}></div>`;
+  }).join('');
+  el.querySelectorAll('.tpOn').forEach(c => c.onchange = () => {
+    const s = pk.sel[c.dataset.t] = pk.sel[c.dataset.t] || { amount: 0 }; s.on = c.checked;
+    drawPicker(el, pk, member, onChange); if (c.checked && !isTouch) { const a = el.querySelector(`.tpAmt[data-t="${CSS.escape(c.dataset.t)}"]`); if (a) a.focus(); }
+    if (onChange) onChange();
+  });
+  el.querySelectorAll('.tpAmt').forEach(inp => inp.oninput = () => {
+    const v = parseAmt(inp.value); (pk.sel[inp.dataset.t] = pk.sel[inp.dataset.t] || { on: true }).amount = v; inp.value = v ? num(v) : ''; if (onChange) onChange();
+  });
+}
+function pickSummary(pk, member) {
+  const it = pickItems(pk);
+  return it.length ? '이 스티커 → ' + stickerText({ items: it }, member) : '아무것도 체크하지 않으면 → <b>개인 카드</b> (그 교인의 기본 헌금 전체)';
+}
 const typeByName = name => DB.types.find(t => t.name === name);
 const sameNameCount = name => DB.members.filter(m => m.name === name).length;
 
@@ -858,33 +910,43 @@ function onTagRead(raw) {
   const hit = stickerOf(uid);
   if (!hit) { beep(false); openUnreg(uid); return; }
   beep(true);
-  addEnvelope(hit.m, hit.s.type || fixedType());
+  addEnvelope(hit.m, hit.s.items.length ? hit.s.items : fixedType());
+}
+/** spec: 헌금종류 글자 하나, 또는 스티커의 [{type, amount}] 목록 → 수납 항목 목록 (비면 null = 기본 헌금 전체) */
+function specItems(spec) {
+  if (Array.isArray(spec)) return spec.length ? spec : null;
+  return spec ? [{ type: spec, amount: 0 }] : null;
 }
 /** 봉투 한 장 처리: 같은 교인의 봉투면 지금 화면에 쌓고, 다른 교인이면 새로 엶 */
-function addEnvelope(m, type) {
+function addEnvelope(m, spec) {
+  const list = specItems(spec);
   if (P && P.member === m) {
     P.paid = false; P.method = '스티커';
-    if (type) addItemType(type);
+    if (list) list.forEach(i => addItemType(i.type, i.amount));
     else m.defaults.filter(d => typeByName(d.type)).forEach(d => addItemType(d.type));
     renderMemberPanel();
-    toast(`${stickerLabel(type)} 봉투를 더했습니다.`, 'ok', 1200);
+    toast(`${list ? list.map(i => i.type).join(', ') : '개인 카드'} 봉투를 더했습니다.`, 'ok', 1200);
     autoKeypad();
     return;
   }
   if (P && !P.paid && pCount() && !confirm(`${P.member.name} 님 헌금(${won(pTotal())})을 아직 납부 처리하지 않았습니다.\n처리하지 않고 ${m.name} 님으로 넘어갈까요?`)) return;
-  selectMember(m, '스티커', type);
+  selectMember(m, '스티커', spec);
 }
-function addItemType(type) {
+/** 수납 항목 하나: 스티커에 금액이 있으면 그 금액, 없으면 기본 헌금액 */
+function itemOf(m, type, amount) {
+  const d = m.defaults.find(x => x.type === type), a = amount || (d ? d.amount : 0);
+  return { type, amount: a, def: amount || (d ? d.amount : 0), on: true };
+}
+function addItemType(type, amount) {
   const ex = P.items.find(i => i.type === type);
-  if (ex) { ex.on = true; return; }
-  const d = P.member.defaults.find(x => x.type === type);
-  P.items.push({ type, amount: d ? d.amount : 0, def: d ? d.amount : 0, on: true });
+  if (ex) { ex.on = true; if (amount) { ex.amount = amount; ex.def = amount; } return; }
+  P.items.push(itemOf(P.member, type, amount));
 }
-/** 폰에서 금액이 비어 있는 마지막 봉투가 있으면 키패드를 바로 띄움 */
+/** 폰에서 금액이 비어 있는 봉투가 있으면 키패드를 바로 띄움 */
 function autoKeypad() {
   if (!isTouch || !P) return;
-  const i = P.items.length - 1;
-  if (i >= 0 && P.items[i].on && !P.items[i].amount) openKeypad(i);
+  const i = P.items.findIndex(x => x.on && !x.amount);
+  if (i >= 0) openKeypad(i);
 }
 
 // --- 폰 NFC (안드로이드 크롬, https 주소에서만) ---
@@ -1001,7 +1063,8 @@ function selectMember(m, method, type) {
   if (!m) return;
   const defs = m.defaults.filter(d => typeByName(d.type));
   let items;
-  if (type) { const d = m.defaults.find(x => x.type === type); items = [{ type, amount: d ? d.amount : 0, def: d ? d.amount : 0, on: true }]; }
+  const list = specItems(type);
+  if (list) items = list.map(i => itemOf(m, i.type, i.amount));
   else items = defs.length ? defs.map(d => ({ type: d.type, amount: d.amount, def: d.amount, on: true }))
                            : [{ type: DB.types[0] ? DB.types[0].name : '', amount: 0, def: 0, on: true }];
   P = { member: m, method, items, paid: false };
@@ -1213,14 +1276,10 @@ function bindRowActions(root, rerender) {
 }
 
 /* --- 미등록 스티커 --- */
-let unType = '';
-function typeChips(sel, hasSet) {
-  return [''].concat(DB.types.map(t => t.name)).map(n =>
-    `<button type="button" data-t="${esc(n)}" class="${n === sel ? 'on' : ''} ${hasSet && hasSet.has(n) ? 'has' : ''}">${hasSet && hasSet.has(n) ? '✓ ' : ''}${esc(stickerLabel(n))}</button>`).join('');
-}
+const UNPK = pickNew();
 function drawUnTypes() {
-  $('unTypes').innerHTML = typeChips(unType);
-  $('unTypes').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { unType = b.dataset.t; drawUnTypes(); });
+  const sum = () => { $('unSum').innerHTML = pickSummary(UNPK); };
+  drawPicker($('unTypes'), UNPK, null, sum); sum();
 }
 function openUnreg(uid) {
   $('unUid').textContent = uid; $('unSearch').value = ''; $('unResults').innerHTML = '';
@@ -1234,9 +1293,10 @@ $('unSearch').addEventListener('input', () => {
 $('unResults').addEventListener('click', e => {
   const b = e.target.closest('[data-code]'); if (!b) return;
   const m = memberByCode(b.dataset.code), uid = $('unUid').textContent;
-  const dup = unType && m.stickers.find(s => s.type === unType);
-  if (!confirm(`${m.name} (${m.code}) 님의 [${stickerLabel(unType)}] 봉투로 등록할까요?` + (dup ? `\n(이미 ${unType} 스티커가 1장 있습니다. 1장 더 등록됩니다)` : ''))) return;
-  Data.addUid(m, uid, unType); closeSheet('unBg'); toast(`${m.name} 님 ${stickerLabel(unType)} 봉투로 등록했습니다.`, 'ok'); addEnvelope(m, unType);
+  const items = pickItems(UNPK), label = stickerText({ items }, m);
+  const dup = items.length && m.stickers.find(s => sameItems(s.items, items));
+  if (!confirm(`${m.name} (${m.code}) 님 스티커로 등록할까요?\n${label}` + (dup ? `\n(같은 내용의 스티커가 이미 1장 있습니다. 1장 더 등록됩니다)` : ''))) return;
+  Data.addUid(m, uid, items); closeSheet('unBg'); toast(`${m.name} 님 스티커 등록: ${label}`, 'ok', 2500); addEnvelope(m, items);
 });
 
 /* =========================================================
@@ -1461,7 +1521,7 @@ function renderMembers() {
         <div class="t">${memberLabel(m)}<div class="muted">${esc(m.code)}${m.defaults.length ? ' · ' + esc(defs(m)) : ''}</div></div><span class="muted">›</span></div>`).join('') + '</div>'
     : `<div class="scroll"><table class="list"><tr><th>교인코드</th><th>성명</th><th>직분</th><th>상태</th><th>기본 헌금</th><th>스티커</th><th></th></tr>` +
       shown.map(m => `<tr><td class="muted">${esc(m.code)}</td><td><b>${esc(m.name)}</b>${sameNameCount(m.name) > 1 ? '<span class="badge warn">동명이인</span>' : ''}</td><td>${esc(m.role)}</td><td>${esc(m.status)}</td>
-        <td>${esc(defs(m)) || '<span class="muted">-</span>'}</td><td>${m.stickers.length ? esc(m.stickers.map(s => stickerLabel(s.type)).join(', ')) : '<span class="muted">-</span>'}</td>
+        <td>${esc(defs(m)) || '<span class="muted">-</span>'}</td><td>${m.stickers.length ? esc(m.stickers.map(s => s.items.length ? s.items.map(i => i.type + (i.amount ? ' ' + num(i.amount) : '')).join('+') : '개인 카드').join(', ')) : '<span class="muted">-</span>'}</td>
         <td class="num"><button class="sm" data-ed="${esc(m.code)}">편집</button></td></tr>`).join('') + '</table></div>')
     + (list.length > shown.length ? `<div class="muted" style="padding:8px">${list.length - shown.length}명 더 있음, 검색으로 좁혀 주세요.</div>` : '');
   $('memBox').querySelectorAll('[data-ed]').forEach(b => b.onclick = () => openEditor(memberByCode(b.dataset.ed)));
@@ -1474,7 +1534,7 @@ let ED = null;
 function nextCode() { let max = 0; DB.members.forEach(m => { const n = Number(m.code); if (m.code !== '' && !isNaN(n)) max = Math.max(max, n); }); return String(max + 1); }
 function openEditor(m) {
   ED = { orig: m, isNew: !m, defaults: JSON.parse(JSON.stringify(m ? m.defaults : [])), stickers: JSON.parse(JSON.stringify(m ? m.stickers : [])) };
-  ED.regType = nextRegType('');
+  ED.pk = pickNew(); const nt = nextRegType(''); if (nt) pickSet(ED.pk, [{ type: nt, amount: 0 }]); ED.editIdx = -1;
   $('mdTitle').textContent = m ? `${m.name} 님` : '교인 추가';
   $('mdCode').value = m ? m.code : nextCode(); $('mdName').value = m ? m.name : ''; $('mdRole').value = m ? m.role : '';
   $('mdStatus').value = m ? m.status : '활동'; $('mdFamily').value = m ? m.family || '' : ''; $('mdMemo').value = m ? m.memo || '' : '';
@@ -1498,22 +1558,38 @@ function drawEditor() {
     : '<tr><td class="muted">기본 헌금이 없습니다. 아래에서 추가하세요.</td></tr>';
   const used = new Set(ED.defaults.map(d => d.type));
   $('mdChips').innerHTML = DB.types.filter(t => !used.has(t.name)).map(t => `<button data-add="${esc(t.name)}">+ ${esc(t.name)}</button>`).join('');
-  const has = new Set(ED.stickers.map(s => s.type));
-  $('mdTypes').innerHTML = typeChips(ED.regType, has);
-  $('mdTypes').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { ED.regType = b.dataset.t; drawEditor(); });
+  drawEdPicker();
   $('mdUids').innerHTML = ED.stickers.length
-    ? ED.stickers.map((s, i) => `<div class="stk"><b style="min-width:72px">${esc(stickerLabel(s.type))}</b><span class="u grow">${esc(s.uid)}</span><button class="sm" data-ru="${i}" aria-label="스티커 삭제">✕</button></div>`).join('')
+    ? ED.stickers.map((s, i) => `<div class="stk" style="${i === ED.editIdx ? 'background:#fff8c5' : ''}"><span class="lbl" data-ld="${i}"><b>${esc(stickerText(s, edMember()))}</b><span class="u muted">${esc(s.uid)}</span></span>
+        ${i === ED.editIdx ? `<button class="sm blue" data-ap="${i}">체크대로 바꾸기</button>` : `<button class="sm" data-ld="${i}">수정</button>`}<button class="sm" data-ru="${i}" aria-label="스티커 삭제">✕</button></div>`).join('')
     : '<div class="muted">등록된 스티커 없음</div>';
-  if (NFC.state === 'on') $('mdNfcHint').innerHTML = `<span class="pulse"></span>지금 스티커를 대면 <b>[${esc(stickerLabel(ED.regType))}]</b> 봉투로 추가됩니다`;
   $('mdDefaults').querySelectorAll('.edType').forEach(s => s.onchange = () => { ED.defaults[s.dataset.i].type = s.value; drawEditor(); });
   $('mdDefaults').querySelectorAll('.edAmt').forEach(inp => inp.oninput = () => { const v = parseAmt(inp.value); ED.defaults[inp.dataset.i].amount = v; inp.value = v ? num(v) : ''; });
   $('mdDefaults').querySelectorAll('.edDel').forEach(b => b.onclick = () => { ED.defaults.splice(b.dataset.i, 1); drawEditor(); });
   $('mdChips').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { ED.defaults.push({ type: b.dataset.add, amount: 0 }); drawEditor(); const ins = $('mdDefaults').querySelectorAll('.edAmt'); ins[ins.length - 1].focus(); });
-  $('mdUids').querySelectorAll('[data-ru]').forEach(b => b.onclick = () => { ED.stickers.splice(b.dataset.ru, 1); drawEditor(); });
+  $('mdUids').querySelectorAll('[data-ru]').forEach(b => b.onclick = () => { ED.stickers.splice(b.dataset.ru, 1); ED.editIdx = -1; drawEditor(); });
+  $('mdUids').querySelectorAll('[data-ld]').forEach(b => b.onclick = () => {
+    const i = Number(b.dataset.ld); if (ED.editIdx === i) return;
+    ED.editIdx = i; pickSet(ED.pk, ED.stickers[i].items); drawEditor();
+    toast('위에서 헌금종류·금액을 고친 뒤 [체크대로 바꾸기]를 누르세요.', 'info', 3000);
+  });
+  $('mdUids').querySelectorAll('[data-ap]').forEach(b => b.onclick = () => {
+    const s = ED.stickers[Number(b.dataset.ap)]; Object.assign(s, normSticker({ uid: s.uid, items: pickItems(ED.pk) }));
+    ED.editIdx = -1; drawEditor(); toast('바꿨습니다. [저장]을 눌러야 반영됩니다.', 'ok', 2500);
+  });
+}
+/** 편집 중인 교인 (기본 헌금은 화면에서 고치는 중인 값) */
+function edMember() { return { defaults: ED.defaults.filter(d => d.amount > 0) }; }
+function drawEdPicker() {
+  const sum = () => {
+    $('mdSum').innerHTML = (ED.editIdx >= 0 ? '<b style="color:var(--warn)">스티커 수정 중</b> · ' : '') + pickSummary(ED.pk, edMember());
+    if (NFC.state === 'on') $('mdNfcHint').innerHTML = `<span class="pulse"></span>지금 스티커를 대면 <b>${esc(pickItems(ED.pk).map(i => i.type).join(', ') || '개인 카드')}</b> 스티커로 추가됩니다`;
+  };
+  drawPicker($('mdTypes'), ED.pk, edMember(), sum); sum();
 }
 /** 편집 창에서 다음에 등록할 봉투 종류: 아직 스티커가 없는 종류 중 다음 것 */
 function nextRegType(cur) {
-  const names = DB.types.map(t => t.name), has = new Set(ED ? ED.stickers.map(s => s.type) : []);
+  const names = DB.types.map(t => t.name), has = new Set(ED ? ED.stickers.flatMap(s => s.items.map(i => i.type)) : []);
   const start = Math.max(0, names.indexOf(cur) + 1);
   for (let k = 0; k < names.length; k++) { const n = names[(start + k) % names.length]; if (!has.has(n)) return n; }
   return cur || names[0] || '';
@@ -1522,13 +1598,18 @@ function addUidToEditor(uid) {
   if (!ED) return;
   const hit = stickerOf(uid);
   if (hit && hit.m !== ED.orig) { beep(false); toast(`이미 ${hit.m.name}(${hit.m.code}) 님의 ${stickerLabel(hit.s.type)} 스티커입니다.`, 'err', 4000); return; }
-  const mine = ED.stickers.find(s => s.uid === uid);
-  if (mine) { toast(`이미 이 분의 ${stickerLabel(mine.type)} 스티커로 등록되어 있습니다.`, 'info', 3000); return; }
-  const type = ED.regType;
-  ED.stickers.push({ uid, type }); beep(true);
-  ED.regType = nextRegType(type);
+  const items = pickItems(ED.pk), mi = ED.stickers.findIndex(s => s.uid === uid);
+  if (mi >= 0) {
+    if (sameItems(ED.stickers[mi].items, items)) { toast(`이미 이 분의 스티커입니다: ${stickerText(ED.stickers[mi], edMember())}`, 'info', 3000); return; }
+    if (!confirm(`이미 등록된 스티커입니다.\n지금: ${stickerText(ED.stickers[mi], edMember())}\n바꿀 내용: ${stickerText({ items }, edMember())}\n바꿀까요?`)) return;
+    Object.assign(ED.stickers[mi], normSticker({ uid, items })); ED.editIdx = -1; beep(true); drawEditor();
+    toast('스티커 내용을 바꿨습니다. [저장]을 눌러야 반영됩니다.', 'ok', 2500); return;
+  }
+  ED.stickers.push(normSticker({ uid, items })); beep(true); ED.editIdx = -1;
+  // 한 종류만 체크했으면 다음 봉투 종류로 넘어감, 여러 개면 그대로 둠
+  if (items.length === 1) { const nt = nextRegType(items[0].type); if (nt && nt !== items[0].type) pickSet(ED.pk, [{ type: nt, amount: 0 }]); }
   drawEditor();
-  toast(`${stickerLabel(type)} 스티커 추가. 다음: ${stickerLabel(ED.regType)} (저장을 눌러야 반영)`, 'ok', 2500);
+  toast(`스티커 추가: ${stickerText({ items }, edMember())}${items.length === 1 ? ' · 다음: ' + (pickItems(ED.pk).map(i => i.type).join(', ') || '') : ''} ([저장]을 눌러야 반영)`, 'ok', 3000);
 }
 $('mdCancel').onclick = () => tryClose('edBg');
 $('mdCancel2').onclick = () => tryClose('edBg');
@@ -1555,18 +1636,26 @@ $('mdDelete').onclick = () => {
 
 /* --- 스티커 연속 등록 --- */
 let REG = { running: false, list: [], idx: 0, done: 0, skipped: 0 };
-$('regStart').onclick = () => { const cur = $('regType').value; $('regType').innerHTML = DB.types.map(t => `<option value="${esc(t.name)}">${esc(t.name)} 봉투</option>`).join('') + '<option value="">개인 카드 (종류 없이 기본 헌금 전체)</option>'; if (cur) $('regType').value = cur; $('regSetup').classList.remove('hidden'); $('regRun').classList.add('hidden'); REG.running = false; openSheet('regBg'); };
+const REGPK = pickNew();
+$('regStart').onclick = () => {
+  if (!pickItems(REGPK).length && DB.types[0]) pickSet(REGPK, [{ type: DB.types[0].name, amount: 0 }]);
+  const sum = () => { $('regSum').innerHTML = pickSummary(REGPK); };
+  drawPicker($('regTypes'), REGPK, null, sum); sum();
+  $('regSetup').classList.remove('hidden'); $('regRun').classList.add('hidden'); REG.running = false; openSheet('regBg');
+};
+/** 이 교인에게 이 종류들이 모두 들어간 스티커가 있는지 */
+const hasStickerFor = (m, items) => items.length ? m.stickers.some(s => items.every(i => s.items.some(x => x.type === i.type))) : m.stickers.some(s => !s.items.length);
 $('regClose').onclick = () => closeSheet('regBg');
 $('regGo').onclick = async () => {
   let list = DB.members.slice();
-  const scope = $('regScope').value, rtype = $('regType').value;
-  if (scope === 'nocard') list = list.filter(m => !m.stickers.some(s => s.type === rtype));
+  const scope = $('regScope').value, ritems = pickItems(REGPK);
+  if (scope === 'nocard') list = list.filter(m => !hasStickerFor(m, ritems));
   list.sort($('regOrder').value === 'name' ? (a, b) => a.name.localeCompare(b.name, 'ko') || codeCmp(a.code, b.code) : (a, b) => codeCmp(a.code, b.code));
   if (!list.length) { toast('대상 교인이 없습니다.', 'warn'); return; }
   const from = $('regFrom').value.trim();
   let idx = 0;
   if (from) { idx = list.findIndex(m => m.name === from || m.code.toUpperCase() === from.toUpperCase()); if (idx < 0) idx = list.findIndex(m => m.name.includes(from)); if (idx < 0) { toast('시작할 교인을 대상 목록에서 찾지 못했습니다.', 'err'); return; } }
-  REG = { running: true, list, idx, done: 0, skipped: 0, type: rtype };
+  REG = { running: true, list, idx, done: 0, skipped: 0, items: ritems };
   $('regSetup').classList.add('hidden'); $('regRun').classList.remove('hidden');
   if (NFC.supported && NFC.state !== 'on') await startNFC(true);
   drawReg();
@@ -1581,9 +1670,9 @@ function drawReg() {
   const m = REG.list[REG.idx];
   $('regProg').textContent = `${REG.idx + 1} / ${REG.list.length}`;
   $('regName').textContent = m.name;
-  $('regTypeBadge').textContent = stickerLabel(REG.type) + (REG.type ? ' 봉투' : '');
-  const same = m.stickers.filter(s => s.type === REG.type).length;
-  $('regSub').innerHTML = `${esc(m.role || '')} · ${esc(m.code)}${same ? ` · 이 봉투 스티커 이미 ${same}장` : ''}${sameNameCount(m.name) > 1 ? ' · <b style="color:var(--warn)">동명이인</b>' : ''}`;
+  $('regTypeBadge').textContent = stickerText({ items: REG.items }, m);
+  const same = hasStickerFor(m, REG.items);
+  $('regSub').innerHTML = `${esc(m.role || '')} · ${esc(m.code)}${same ? ` · 이 봉투 스티커가 이미 있습니다` : ''}${sameNameCount(m.name) > 1 ? ' · <b style="color:var(--warn)">동명이인</b>' : ''}`;
   $('regWait').innerHTML = NFC.state === 'on' || !isTouch ? '<span class="pulse"></span>이 분 봉투의 스티커를 대세요'
     : NFC.supported ? '<button class="blue" type="button" style="width:100%;min-height:54px" onclick="startNFC(true)">NFC 켜기</button>'
     : nfcUnsupportedText();
@@ -1595,7 +1684,7 @@ function regAssign(uid) {
   const hit = stickerOf(uid);
   if (hit && hit.m !== m) { beep(false); toast(`이 스티커는 이미 ${hit.m.name}(${hit.m.code}) 님의 ${stickerLabel(hit.s.type)} 스티커입니다.`, 'err', 3500); return; }
   if (hit) { beep(false); toast(`이미 이 분의 ${stickerLabel(hit.s.type)} 스티커로 등록되어 있습니다. 다른 봉투인지 확인하세요.`, 'warn', 3500); return; }
-  Data.addUid(m, uid, REG.type); REG.done++; beep(true); toast(`${m.name} 님 ${stickerLabel(REG.type)} 등록`, 'ok', 1200);
+  Data.addUid(m, uid, REG.items); REG.done++; beep(true); toast(`${m.name} 님 등록: ${REG.items.map(i => i.type).join(', ') || '개인 카드'}`, 'ok', 1200);
   REG.idx++; drawReg();
 }
 $('regSkip').onclick = () => { REG.skipped++; REG.idx++; drawReg(); };
@@ -1645,7 +1734,7 @@ $('exportBtn').onclick = () => {
   if (!window.XLSX) { toast('엑셀 기능을 불러오지 못했습니다. 인터넷 연결을 확인하세요.', 'err', 5000); return; }
   const wb = XLSX.utils.book_new();
   const mem = [['교인코드', '성명', '직분', '상태', '가족', '메모']].concat(DB.members.map(m => [m.code, m.name, m.role, m.status, m.family || '', m.memo || '']));
-  const stkRows = [['카드UID', '교인코드', '성명', '헌금종류']]; DB.members.forEach(m => m.stickers.forEach(s => stkRows.push([s.uid, m.code, m.name, s.type])));
+  const stkRows = [['카드UID', '교인코드', '성명', '헌금종류', '금액']]; DB.members.forEach(m => m.stickers.forEach(s => stkRows.push([s.uid, m.code, m.name, s.items.map(i => i.type).join(' / '), s.items.some(i => i.amount) ? s.items.map(i => i.amount || '').join(' / ') : ''])));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(mem), '교인명부');
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(stkRows), '스티커');
   const offs = [['일시', '코드', '헌금종류', '성명', '현금지출', '확인', '금액', '교인코드', '기기', '상태', '비고', '내보냄']]
@@ -1686,7 +1775,7 @@ $('importFile').onchange = async e => {
     const members = memRows.filter(r => s(r['교인코드']) || s(r['성명'])).map(r => ({ code: s(r['교인코드']).toUpperCase(), name: s(r['성명']), role: s(r['직분']), status: s(r['상태']),
       family: s(r['가족']), stickers: s(r['카드UID']).split(/[,\s]+/).map(normUid).filter(Boolean).map(u => ({ uid: u, type: '' })), memo: s(r['메모']), defaults: [] }));
     const stkSheet = rows('스티커');
-    if (stkSheet) { members.forEach(m => { m.stickers = []; }); stkSheet.forEach(r => { const m = members.find(x => x.code === s(r['교인코드']).toUpperCase()), u = normUid(r['카드UID']); if (m && u) m.stickers.push({ uid: u, type: s(r['헌금종류']) }); }); }
+    if (stkSheet) { members.forEach(m => { m.stickers = []; }); stkSheet.forEach(r => { const m = members.find(x => x.code === s(r['교인코드']).toUpperCase()), u = normUid(r['카드UID']); if (m && u) m.stickers.push(normSticker({ uid: u, type: s(r['헌금종류']), amounts: s(r['금액']) })); }); }
     defRows.forEach(r => { const m = members.find(x => x.code === s(r['교인코드']).toUpperCase()), a = parseAmt(r['기본금액']); if (m && s(r['헌금종류']) && a) m.defaults.push({ type: s(r['헌금종류']), amount: a }); });
     const cnt = {}; members.forEach(m => { cnt[m.name] = (cnt[m.name] || 0) + 1; });
     const toTime = v => v instanceof Date ? fmtDT(v) : s(v);
