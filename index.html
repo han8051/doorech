@@ -128,6 +128,14 @@ tr.canceled td.act{text-decoration:none}
 .reg-name{font-size:34px;font-weight:bold;text-align:center;margin:14px 0 4px}
 .reg-wait{text-align:center;margin:16px 0;font-size:18px;color:var(--navy)}
 .pay-grid{display:block}
+.tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tchips button{border-radius:18px;min-height:40px;padding:6px 12px;font-size:14px}
+.tchips button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+.tchips button.has{border-color:#9be9a8;background:#f0fff4}
+.tchips button.on.has{background:var(--navy);color:#fff}
+.stk{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.stk .u{font-family:monospace;color:var(--muted);font-size:12px}
+.reg-type{display:inline-block;background:var(--navy);color:#fff;border-radius:14px;padding:3px 14px;font-size:16px;font-weight:bold}
 body.server .local-only{display:none!important}
 body:not(.server) .server-only{display:none!important}
 #loginBg .sheet{text-align:center;padding:28px 20px 36px}
@@ -181,11 +189,16 @@ body:not(.server) .server-only{display:none!important}
       <div class="card">
         <div id="nfcBox" class="nfc-box hidden"></div>
         <input id="scan" class="scan hidden" autocomplete="off" placeholder="리더기에 스티커를 대세요">
-        <input id="search" style="margin-top:10px" autocomplete="off" placeholder="이름 · 교인코드 · 직분으로 찾기">
+        <div class="row" style="margin-top:10px">
+          <label class="muted" style="white-space:nowrap">수납일</label><input type="date" id="payDate" style="min-width:0">
+          <select id="fixType" style="min-width:0" title="헌금종류 고정"></select>
+        </div>
+        <div id="payModeNote" class="note hidden" style="margin-top:4px"></div>
+        <input id="search" style="margin-top:10px" autocomplete="off" placeholder="이름 · 교인번호 · 직분으로 찾기">
         <div id="results" class="results"></div>
       </div>
       <div class="card desk-only" id="todayCardDesk">
-        <div class="sec-title"><h2>오늘 처리 내역</h2><span class="muted" id="todayCountDesk"></span></div>
+        <div class="sec-title"><h2 id="todayTitle">오늘 처리 내역</h2><span class="muted" id="todayCountDesk"></span></div>
         <div class="scroll" style="max-height:340px"><table class="list" id="todayTable"></table></div>
       </div>
     </div>
@@ -237,6 +250,7 @@ body:not(.server) .server-only{display:none!important}
       <button data-f="detail" class="on">재정 프로그램 형식</button>
       <button data-f="daytype">날짜·종류별 합계</button>
       <button data-f="memtype">교인·종류별 합계</button>
+      <button data-f="names">헌금명단</button>
     </div>
     <div class="row" style="flex-wrap:wrap;margin-bottom:10px">
       <label class="muted"><input type="checkbox" id="xOnlyNew" style="width:auto;min-height:0"> 아직 안 내보낸 건만</label>
@@ -371,6 +385,7 @@ body:not(.server) .server-only{display:none!important}
       <label>성명</label><input id="mdName">
       <label>직분</label><input id="mdRole" list="roleList">
       <label>상태</label><input id="mdStatus" list="statusList">
+      <label>가족</label><input id="mdFamily">
       <label>메모</label><input id="mdMemo">
     </div>
     <datalist id="roleList"></datalist>
@@ -378,8 +393,9 @@ body:not(.server) .server-only{display:none!important}
     <h2 style="margin:18px 0 4px;font-size:16px">기본 헌금 <span class="muted" style="font-weight:normal">스티커를 대면 자동으로 채워짐</span></h2>
     <table class="items" id="mdDefaults"></table>
     <div class="chips" id="mdChips"></div>
-    <h2 style="margin:18px 0 4px;font-size:16px">봉투 스티커</h2>
-    <div class="uidlist" id="mdUids"></div>
+    <h2 style="margin:18px 0 4px;font-size:16px">봉투 스티커 <span class="muted" style="font-weight:normal">봉투 종류를 누르고 그 봉투의 스티커를 대세요</span></h2>
+    <div class="tchips" id="mdTypes"></div>
+    <div id="mdUids" style="margin-top:8px"></div>
     <div id="mdNfcHint" class="nfc-box live" style="margin-top:8px;padding:10px"><span class="pulse"></span>지금 스티커를 대면 이 교인에게 추가됩니다</div>
     <input id="mdUidInput" class="scan" style="margin-top:8px" placeholder="리더기에 스티커를 대거나 번호 입력 후 Enter" autocomplete="off">
     <div class="row" style="margin-top:18px">
@@ -395,16 +411,18 @@ body:not(.server) .server-only{display:none!important}
   <div class="sheet">
     <div class="row"><h2 class="grow" style="margin:0">스티커 연속 등록</h2><button class="sm" id="regClose">끝내기</button></div>
     <div id="regSetup">
-      <p class="muted">교인 순서대로 이름이 나오면 그 사람 봉투의 스티커를 대세요. 등록되면 자동으로 다음 사람으로 넘어갑니다.</p>
+      <p class="muted">봉투 종류를 고르고 시작하면 교인 순서대로 이름이 나옵니다. 그 사람의 그 봉투 스티커를 대면 등록되고 다음 사람으로 넘어갑니다.</p>
       <div class="form-grid">
-        <label>대상</label><select id="regScope"><option value="nocard">스티커 미등록 교인만</option><option value="all">전체 교인</option><option value="active">상태 '활동' 교인만</option></select>
+        <label>봉투 종류</label><select id="regType"></select>
+        <label>대상</label><select id="regScope"><option value="nocard">이 봉투 스티커가 없는 교인만</option><option value="all">전체 교인</option></select>
         <label>순서</label><select id="regOrder"><option value="code">교인코드 순</option><option value="name">이름 가나다순</option></select>
         <label>시작</label><input id="regFrom" placeholder="처음부터 (이름이나 코드 입력 시 그 사람부터)">
       </div>
       <button class="blue" id="regGo" style="width:100%;margin-top:14px;min-height:54px">시작</button>
     </div>
     <div id="regRun" class="hidden">
-      <div class="muted" style="text-align:center" id="regProg"></div>
+      <div style="text-align:center"><span class="reg-type" id="regTypeBadge"></span></div>
+      <div class="muted" style="text-align:center;margin-top:6px" id="regProg"></div>
       <div class="reg-name" id="regName"></div>
       <div class="muted" style="text-align:center" id="regSub"></div>
       <div class="reg-wait" id="regWait"></div>
@@ -419,8 +437,9 @@ body:not(.server) .server-only{display:none!important}
 <div class="sheet-bg" id="unBg">
   <div class="sheet">
     <div class="row"><h2 class="grow" style="margin:0">등록되지 않은 스티커</h2><button class="sm" id="unClose">✕ 닫기</button></div>
-    <p class="muted">번호 <b id="unUid" style="font-family:monospace"></b><br>이 스티커를 붙인 봉투의 교인을 찾아 등록하세요.</p>
-    <input id="unSearch" placeholder="교인 이름 또는 코드" autocomplete="off">
+    <p class="muted">번호 <b id="unUid" style="font-family:monospace"></b><br>① 어떤 봉투인지 고르고 ② 교인을 찾아 누르세요.</p>
+    <div class="tchips" id="unTypes"></div>
+    <input id="unSearch" style="margin-top:10px" placeholder="교인 이름 또는 코드" autocomplete="off">
     <div id="unResults" class="results"></div>
   </div>
 </div>
@@ -472,8 +491,25 @@ if (SERVER) {
   DB = lsGet(LS_KEY) || seedDB();
   DB.settings = Object.assign({ dupMin: 5, device: '', lastExport: '', autoNext: true }, DB.settings || {});
 }
-const normMember = m => Object.assign(m, { uids: m.uids || [], defaults: m.defaults || [], role: m.role || '', status: m.status || '', memo: m.memo || '' });
+/* 스티커: [{uid, type}] — type이 비어 있으면 개인 카드(그 교인의 기본 헌금 전체) */
+const normMember = m => {
+  const st = m.stickers || (m.uids || []).map(u => ({ uid: u, type: '' }));
+  Object.assign(m, { stickers: st.map(s => ({ uid: normUid(s.uid), type: s.type || '' })).filter(s => s.uid),
+    defaults: m.defaults || [], role: m.role || '', status: m.status || '', family: m.family || '', memo: m.memo || '' });
+  delete m.uids;
+  return m;
+};
 DB.members.forEach(normMember);
+/** 교인번호 순: 숫자는 크기대로(1, 2, … 10), 숫자가 아닌 코드는 뒤에 */
+function codeCmp(a, b) {
+  a = String(a == null ? '' : a); b = String(b == null ? '' : b);
+  const na = Number(a), nb = Number(b), ia = a !== '' && !isNaN(na), ib = b !== '' && !isNaN(nb);
+  if (ia && ib) return na - nb;
+  if (ia !== ib) return ia ? -1 : 1;
+  return a.localeCompare(b, 'ko', { numeric: true });
+}
+const sortMembers = () => DB.members.sort((x, y) => codeCmp(x.code, y.code));
+sortMembers();
 DB.offerings = DB.offerings || [];
 
 const Sync = { outbox: SERVER ? (lsGet(OUTBOX_KEY) || []) : [], busy: false, state: 'ok', session: SERVER ? lsGet(SESSION_KEY) : null,
@@ -499,7 +535,8 @@ const Data = {
     lsSet(LOCAL_KEY, { device: DB.settings.device, autoNext: DB.settings.autoNext });
   },
   addPayments(member, items) {
-    const now = fmtDT(new Date());
+    const nowFull = fmtDT(new Date());
+    const now = typeof payDay === 'function' && payDay() !== nowFull.slice(0, 10) ? payDay() + nowFull.slice(10) : nowFull;
     const rows = items.map(it => {
       const t = typeByName(it.type);
       return { id: newId(), time: now, typeCode: t ? t.code : '', type: it.type, name: member.name, cash: '', check: '',
@@ -524,12 +561,16 @@ const Data = {
     const t = fmtDT(new Date()).slice(0, 16); ids.forEach(id => { const o = offeringById(id); if (o) o.exported = t; }); this.persist();
     for (let i = 0; i < ids.length; i += 200) queue('update', { ids: ids.slice(i, i + 200), op: 'exported', value: t });
   },
-  addUid(member, uid) { member.uids.push(uid); this.persist(); queue('addUid', { code: member.code, uid }); },
+  addUid(member, uid, type) {
+    const ex = member.stickers.find(s => s.uid === uid);
+    if (ex) ex.type = type || ''; else member.stickers.push({ uid, type: type || '' });
+    this.persist(); queue('addUid', { code: member.code, uid, type: type || '' });
+  },
   saveMember(m, isNew, oldCode) {
     if (isNew) DB.members.push(m);
     else if (oldCode && oldCode !== m.code) DB.offerings.forEach(o => { if (o.memberCode === oldCode) o.memberCode = m.code; });
     this.persist();
-    queue('saveMember', { oldCode: isNew ? m.code : oldCode, member: { code: m.code, name: m.name, role: m.role, status: m.status, memo: m.memo, uids: m.uids, defaults: m.defaults } });
+    queue('saveMember', { oldCode: isNew ? m.code : oldCode, member: { code: m.code, name: m.name, role: m.role, status: m.status, family: m.family, memo: m.memo, stickers: m.stickers, defaults: m.defaults } });
   },
   deleteMember(m) { DB.members = DB.members.filter(x => x !== m); this.persist(); queue('deleteMember', { code: m.code }); },
 };
@@ -559,7 +600,7 @@ function mergeOfferings(list, range) {
   DB.offerings.sort((a, b) => (a.time || '').localeCompare(b.time || ''));
 }
 function applyServer(r) {
-  if (r.members) { DB.members = r.members.map(m => normMember({ code: m.code, name: m.name, role: m.role, status: m.status, memo: m.memo, uids: m.uids, defaults: m.defaults })); }
+  if (r.members) { DB.members = r.members.map(m => normMember({ code: m.code, name: m.name, role: m.role, status: m.status, family: m.family, memo: m.memo, stickers: m.stickers, uids: m.uids, defaults: m.defaults })); sortMembers(); }
   if (r.membersVersion) Sync.membersVersion = r.membersVersion;
   if (r.types && r.types.length) DB.types = r.types;
   if (r.settings) DB.settings.dupMin = r.settings.dupMin;
@@ -626,7 +667,7 @@ async function fetchRange(r) {
   catch (e) { delete Sync.fetched[key]; if (e.code === 'auth' || e.code === 'forbidden') needLogin(e.message); return false; }
 }
 function rerenderCurrent(light) {
-  renderToday();
+  renderToday(); drawPayMode();
   if (currentTab === 'list') drawList();
   else if (currentTab === 'sum') drawSum();
   else if (currentTab === 'export' && !light) drawExport();
@@ -675,7 +716,14 @@ async function onGoogleCredential(resp) {
 
 const offeringById = id => DB.offerings.find(o => o.id === id);
 const memberByCode = code => DB.members.find(m => m.code === code);
-const memberByUid = uid => { const k = normUid(uid); return k ? DB.members.find(m => m.uids.includes(k)) : null; };
+/** 스티커 번호로 {m: 교인, s: 스티커} 찾기 */
+function stickerOf(uid) {
+  const k = normUid(uid); if (!k) return null;
+  for (const m of DB.members) { const s = m.stickers.find(x => x.uid === k); if (s) return { m, s }; }
+  return null;
+}
+const memberByUid = uid => { const h = stickerOf(uid); return h ? h.m : null; };
+const stickerLabel = type => type || '개인 카드';
 const typeByName = name => DB.types.find(t => t.name === name);
 const sameNameCount = name => DB.members.filter(m => m.name === name).length;
 
@@ -686,10 +734,11 @@ function searchMembers(q, limit) {
     if (m.code.toUpperCase() === up || m.name === q) exact.push(m);
     else if (m.name.includes(q) || m.code.toUpperCase().includes(up) || (m.role && m.role.includes(q))) part.push(m);
   });
-  return exact.concat(part).slice(0, limit || 50);
+  const by = (x, y) => codeCmp(x.code, y.code);
+  return exact.sort(by).concat(part.sort(by)).slice(0, limit || 50);
 }
 function memberLabel(m) {
-  return `<b>${esc(m.name)}</b>${m.role ? `<span class="badge">${esc(m.role)}</span>` : ''}${m.status && m.status !== '활동' ? `<span class="badge off">${esc(m.status)}</span>` : ''}${m.uids.length ? '<span class="badge ok">스티커</span>' : ''}`;
+  return `<b>${esc(m.name)}</b>${m.role ? `<span class="badge">${esc(m.role)}</span>` : ''}${m.status && m.status !== '활동' ? `<span class="badge off">${esc(m.status)}</span>` : ''}${m.stickers.length ? `<span class="badge ok">스티커 ${m.stickers.length}</span>` : ''}`;
 }
 
 /* ---------------- 공통 UI ---------------- */
@@ -804,10 +853,36 @@ function onTagRead(raw) {
   if (sheetOpen('kpBg')) closeSheet('kpBg');
   if (sheetOpen('unBg')) closeSheet('unBg');
   if (currentTab !== 'pay') showTab('pay');
-  const m = memberByUid(uid);
-  if (!m) { beep(false); openUnreg(uid); return; }
+  const hit = stickerOf(uid);
+  if (!hit) { beep(false); openUnreg(uid); return; }
   beep(true);
-  selectMember(m, '스티커');
+  addEnvelope(hit.m, hit.s.type || fixedType());
+}
+/** 봉투 한 장 처리: 같은 교인의 봉투면 지금 화면에 쌓고, 다른 교인이면 새로 엶 */
+function addEnvelope(m, type) {
+  if (P && P.member === m) {
+    P.paid = false; P.method = '스티커';
+    if (type) addItemType(type);
+    else m.defaults.filter(d => typeByName(d.type)).forEach(d => addItemType(d.type));
+    renderMemberPanel();
+    toast(`${stickerLabel(type)} 봉투를 더했습니다.`, 'ok', 1200);
+    autoKeypad();
+    return;
+  }
+  if (P && !P.paid && pCount() && !confirm(`${P.member.name} 님 헌금(${won(pTotal())})을 아직 납부 처리하지 않았습니다.\n처리하지 않고 ${m.name} 님으로 넘어갈까요?`)) return;
+  selectMember(m, '스티커', type);
+}
+function addItemType(type) {
+  const ex = P.items.find(i => i.type === type);
+  if (ex) { ex.on = true; return; }
+  const d = P.member.defaults.find(x => x.type === type);
+  P.items.push({ type, amount: d ? d.amount : 0, def: d ? d.amount : 0, on: true });
+}
+/** 폰에서 금액이 비어 있는 마지막 봉투가 있으면 키패드를 바로 띄움 */
+function autoKeypad() {
+  if (!isTouch || !P) return;
+  const i = P.items.length - 1;
+  if (i >= 0 && P.items[i].on && !P.items[i].amount) openKeypad(i);
 }
 
 // --- 폰 NFC (안드로이드 크롬, https 주소에서만) ---
@@ -918,18 +993,45 @@ function renderResults() {
     || (q ? '<div class="muted" style="padding:8px">검색 결과가 없습니다.</div>' : '');
 }
 $('results').addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) pickResult(memberByCode(b.dataset.code)); });
-function pickResult(m) { $('search').value = ''; renderResults(); $('search').blur(); selectMember(m, '이름검색'); }
+function pickResult(m) { $('search').value = ''; renderResults(); $('search').blur(); selectMember(m, '이름검색', fixedType() || undefined); }
 
-function selectMember(m, method) {
+function selectMember(m, method, type) {
   if (!m) return;
   const defs = m.defaults.filter(d => typeByName(d.type));
-  P = { member: m, method, items: defs.length ? defs.map(d => ({ type: d.type, amount: d.amount, def: d.amount, on: true }))
-                                               : [{ type: DB.types[0] ? DB.types[0].name : '', amount: 0, def: 0, on: true }] };
+  let items;
+  if (type) { const d = m.defaults.find(x => x.type === type); items = [{ type, amount: d ? d.amount : 0, def: d ? d.amount : 0, on: true }]; }
+  else items = defs.length ? defs.map(d => ({ type: d.type, amount: d.amount, def: d.amount, on: true }))
+                           : [{ type: DB.types[0] ? DB.types[0].name : '', amount: 0, def: 0, on: true }];
+  P = { member: m, method, items, paid: false };
   renderMemberPanel();
   if (isTouch) $('memberPanel').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  focusScan();
+  if (!isTouch && fixedType() && method === '이름검색') { const a = $('memberPanel').querySelector('.itAmt'); if (a) { setTimeout(() => { a.focus(); a.select(); }, 0); } }
+  else focusScan();
+  if (type) autoKeypad();
 }
-function todayOf(code) { const t = todayStr(); return DB.offerings.filter(o => o.memberCode === code && isActive(o) && o.time.startsWith(t)); }
+function todayOf(code) { const t = payDay(); return DB.offerings.filter(o => o.memberCode === code && isActive(o) && o.time.startsWith(t)); }
+/* 수납일: 기본은 오늘. 지난 자료를 입력할 때 날짜를 바꿈 (자정이 지나면 자동으로 오늘로) */
+let payDateManual = false;
+function payDay() { const v = $('payDate').value; return v || todayStr(); }
+function isBackdated() { return payDay() !== todayStr(); }
+function fixedType() { return $('fixType').value; }
+function drawPayMode() {
+  const cur = $('fixType').value;
+  $('fixType').innerHTML = '<option value="">헌금종류: 자동</option>' + DB.types.map(t => `<option value="${esc(t.name)}">${esc(t.name)}만 입력</option>`).join('');
+  $('fixType').value = DB.types.some(t => t.name === cur) ? cur : '';
+  if (!$('payDate').value) $('payDate').value = todayStr();
+  const notes = [];
+  if (isBackdated()) notes.push(`지난 날짜(${payDay()})로 입력 중입니다`);
+  if (fixedType()) notes.push(`${fixedType()}만 입력합니다${isTouch ? '' : ' · 이름 Enter → 금액 Enter로 바로 처리'}`);
+  $('payModeNote').textContent = notes.join(' · ');
+  $('payModeNote').classList.toggle('hidden', !notes.length);
+  $('payDate').style.background = isBackdated() ? '#fff8c5' : '';
+  $('fixType').style.background = fixedType() ? '#ddf4ff' : '';
+}
+$('payDate').onchange = () => { payDateManual = $('payDate').value !== todayStr(); drawPayMode(); renderToday(); if (P) renderMemberPanel(); focusScan(); };
+$('fixType').onchange = () => { drawPayMode(); focusScan(); };
+// 일부러 지난 날짜를 고른 게 아니면, 자정이 지났을 때 수납일을 오늘로 바꿈
+setInterval(() => { if (!payDateManual && $('payDate').value !== todayStr()) { $('payDate').value = todayStr(); drawPayMode(); } }, 60000);
 function pTotal() { return P.items.filter(i => i.on).reduce((s, i) => s + (Number(i.amount) || 0), 0); }
 function pCount() { return P.items.filter(i => i.on && i.amount > 0).length; }
 
@@ -950,7 +1052,9 @@ function renderMemberPanel() {
       <button class="sm" id="pClose">닫기</button>
     </div>
     ${m.status && m.status !== '활동' ? `<div class="warnbox">상태가 "${esc(m.status)}"인 교인입니다.</div>` : ''}
-    <div class="muted" style="margin-top:8px">${today.length ? '오늘 이미 납부: ' + today.map(o => `${esc(o.type)} ${won(o.amount)}`).join(', ') : '오늘 납부 내역 없음'}</div>
+    <div class="muted" style="margin-top:8px">${today.length ? (isBackdated() ? payDay() + ' 이미 납부: ' : '오늘 이미 납부: ') + today.map(o => `${esc(o.type)} ${won(o.amount)}`).join(', ') : '오늘 납부 내역 없음'}</div>
+    ${m.stickers.length > 1 ? '<div class="muted" style="margin-top:4px;color:var(--accent)">같은 분의 다른 봉투를 대면 여기에 더해집니다</div>' : ''}
+    ${isBackdated() ? `<div class="warnbox">수납일 <b>${payDay()}</b>로 기록됩니다</div>` : ''}
     <table class="items">
       ${P.items.map((it, i) => `<tr class="${it.on ? '' : 'off'}">
         <td style="width:34px"><input type="checkbox" class="chk itOn" data-i="${i}" ${it.on ? 'checked' : ''}></td>
@@ -982,7 +1086,7 @@ function renderMemberPanel() {
       $('pTot').textContent = won(pTotal()); $('pCnt').textContent = pCount(); $('pPay').disabled = !pCount();
     };
     inp.onblur = () => setTimeout(() => { if (P && !document.activeElement.classList.contains('itAmt')) renderMemberPanel(); }, 0);
-    inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); inp.blur(); focusScan(); } };
+    inp.onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); if (fixedType() && P && P.items.filter(i => i.on).length === 1 && pCount()) { inp.oninput(); doPay(); } else { inp.blur(); focusScan(); } };
   });
   el.querySelectorAll('.itAmtBtn').forEach(b => b.onclick = () => openKeypad(Number(b.dataset.i)));
   el.querySelectorAll('.itDel').forEach(b => b.onclick = () => { P.items.splice(b.dataset.i, 1); renderMemberPanel(); });
@@ -1037,6 +1141,10 @@ function doPay() {
     const dups = items.filter(it => DB.offerings.some(o => o.memberCode === m.code && o.type === it.type && isActive(o) && o.time >= since));
     if (dups.length && !confirm(`${m.name} 님의 ${dups.map(d => d.type).join(', ')} 헌금이 ${dupMin}분 안에 이미 처리되었습니다.\n그래도 다시 처리할까요?`)) { toast('중복이라 처리하지 않았습니다.', 'warn'); return; }
   }
+  if (isBackdated()) {
+    const d = payDay(), same = items.filter(it => DB.offerings.some(o => o.memberCode === m.code && o.type === it.type && isActive(o) && o.time.startsWith(d)));
+    if (same.length && !confirm(`${d}에 ${m.name} 님의 ${same.map(x => x.type).join(', ')} 헌금이 이미 있습니다.\n그래도 한 번 더 입력할까요?`)) { toast('입력하지 않았습니다.', 'warn'); return; }
+  }
   const rows = Data.addPayments(m, items);
   const total = items.reduce((s, i) => s + i.amount, 0);
   beep(true);
@@ -1046,8 +1154,9 @@ function doPay() {
   setTimeout(() => $('flash').classList.remove('on'), isTouch ? 1300 : 900);
   showLastBar(m, rows, total);
   if (DB.settings.autoNext !== false) P = null;
-  else P.items = P.items.map(i => Object.assign({}, i, { amount: i.def, on: !!i.def }));
-  renderMemberPanel(); renderToday(); focusScan();
+  else { P.items = P.items.map(i => Object.assign({}, i, { amount: i.def, on: !!i.def })); P.paid = true; }
+  renderMemberPanel(); renderToday();
+  if (!isTouch && fixedType()) setTimeout(() => $('search').focus(), 0); else focusScan();
 }
 function showLastBar(m, rows, total) {
   const bar = $('lastBar');
@@ -1066,13 +1175,17 @@ function renderToday() {
   const t = todayStr(), list = DB.offerings.filter(o => o.time.startsWith(t)).slice().reverse(), act = list.filter(isActive);
   const total = act.reduce((s, o) => s + Number(o.amount || 0), 0);
   $('hdrToday').textContent = won(total); $('hdrCount').textContent = act.length + '건'; $('hdrDevice').textContent = DB.settings.device || '기기 이름 없음';
-  $('todayCountDesk').textContent = `${act.length}건 · ${won(total)}`;
   $('todayLink').textContent = `오늘 처리 내역 보기 (${act.length}건 · ${won(total)})`;
-  $('todayTable').innerHTML = list.length
-    ? '<tr><th>시각</th><th>성명</th><th>헌금</th><th class="num">금액</th><th></th></tr>' + list.slice(0, 60).map(o => `<tr class="${isActive(o) ? '' : 'canceled'}">
+  // 노트북 화면의 목록은 수납일 기준 (지난 날짜를 입력 중이면 그 날짜 내역)
+  const pd = payDay(), back = pd !== t;
+  const dl = back ? DB.offerings.filter(o => o.time.startsWith(pd)).slice().reverse() : list, da = dl.filter(isActive);
+  $('todayTitle').textContent = back ? `${pd} 처리 내역` : '오늘 처리 내역';
+  $('todayCountDesk').textContent = `${da.length}건 · ${won(da.reduce((s, o) => s + Number(o.amount || 0), 0))}`;
+  $('todayTable').innerHTML = dl.length
+    ? '<tr><th>시각</th><th>성명</th><th>헌금</th><th class="num">금액</th><th></th></tr>' + dl.slice(0, 60).map(o => `<tr class="${isActive(o) ? '' : 'canceled'}">
       <td>${esc(o.time.slice(11, 16))}</td><td>${esc(o.name)}</td><td>${esc(o.type)}</td><td class="num">${num(o.amount)}</td>
       <td class="act num">${isActive(o) ? `<button class="sm danger" data-cancel="${o.id}">취소</button>` : `<button class="sm" data-restore="${o.id}">복구</button>`}</td></tr>`).join('')
-    : '<tr><td class="muted" style="text-align:center;padding:30px">아직 오늘 처리한 내역이 없습니다.</td></tr>';
+    : `<tr><td class="muted" style="text-align:center;padding:30px">아직 ${back ? pd : '오늘'} 처리한 내역이 없습니다.</td></tr>`;
   bindRowActions($('todayTable'), renderToday);
 }
 function bindRowActions(root, rerender) {
@@ -1097,9 +1210,18 @@ function bindRowActions(root, rerender) {
 }
 
 /* --- 미등록 스티커 --- */
+let unType = '';
+function typeChips(sel, hasSet) {
+  return [''].concat(DB.types.map(t => t.name)).map(n =>
+    `<button type="button" data-t="${esc(n)}" class="${n === sel ? 'on' : ''} ${hasSet && hasSet.has(n) ? 'has' : ''}">${hasSet && hasSet.has(n) ? '✓ ' : ''}${esc(stickerLabel(n))}</button>`).join('');
+}
+function drawUnTypes() {
+  $('unTypes').innerHTML = typeChips(unType);
+  $('unTypes').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { unType = b.dataset.t; drawUnTypes(); });
+}
 function openUnreg(uid) {
   $('unUid').textContent = uid; $('unSearch').value = ''; $('unResults').innerHTML = '';
-  openSheet('unBg'); if (!isTouch) setTimeout(() => $('unSearch').focus(), 0);
+  drawUnTypes(); openSheet('unBg'); if (!isTouch) setTimeout(() => $('unSearch').focus(), 0);
 }
 $('unClose').onclick = () => closeSheet('unBg');
 $('unSearch').addEventListener('input', () => {
@@ -1109,8 +1231,9 @@ $('unSearch').addEventListener('input', () => {
 $('unResults').addEventListener('click', e => {
   const b = e.target.closest('[data-code]'); if (!b) return;
   const m = memberByCode(b.dataset.code), uid = $('unUid').textContent;
-  if (!confirm(`${m.name} (${m.code}) 님에게 이 스티커를 등록할까요?`)) return;
-  Data.addUid(m, uid); closeSheet('unBg'); toast(`${m.name} 님에게 등록했습니다.`, 'ok'); selectMember(m, '스티커');
+  const dup = unType && m.stickers.find(s => s.type === unType);
+  if (!confirm(`${m.name} (${m.code}) 님의 [${stickerLabel(unType)}] 봉투로 등록할까요?` + (dup ? `\n(이미 ${unType} 스티커가 1장 있습니다. 1장 더 등록됩니다)` : ''))) return;
+  Data.addUid(m, uid, unType); closeSheet('unBg'); toast(`${m.name} 님 ${stickerLabel(unType)} 봉투로 등록했습니다.`, 'ok'); addEnvelope(m, unType);
 });
 
 /* =========================================================
@@ -1197,7 +1320,7 @@ function drawSum() {
     `<tr class="sumrow"><td></td><td>합계</td><td class="num">${num(list.length)}</td><td class="num">${num(total)}</td><td></td></tr>`;
   const map = new Map();
   list.forEach(o => { const k = o.memberCode || ('?' + o.name); if (!map.has(k)) map.set(k, { code: o.memberCode, name: o.name, by: {}, sum: 0 }); const x = map.get(k); x.by[o.type] = (x.by[o.type] || 0) + Number(o.amount || 0); x.sum += Number(o.amount || 0); });
-  const rows = [...map.values()].sort((a, b) => b.sum - a.sum);
+  const rows = [...map.values()].sort((a, b) => codeCmp(a.code || '~', b.code || '~') || a.name.localeCompare(b.name, 'ko'));
   const cols = known.map(t => t.name).filter(n => rows.some(x => x.by[n]));
   $('memSum').innerHTML = `<tr><th>성명</th>${cols.map(c => `<th class="num">${esc(c)}</th>`).join('')}<th class="num">합계</th></tr>` +
     (rows.length ? rows.map(x => `<tr><td style="white-space:nowrap">${esc(x.name)} <span class="muted">${esc(x.code || '미연결')}</span></td>${cols.map(c => `<td class="num">${x.by[c] ? num(x.by[c]) : ''}</td>`).join('')}<td class="num"><b>${num(x.sum)}</b></td></tr>`).join('')
@@ -1221,17 +1344,28 @@ function exportRows() {
   if (xFormat === 'detail') {
     // 재정 프로그램(엑셀)과 같은 열: 날짜 · 구분 · 코드 · 적요 · 이름 · 현금지출 · 확인 · 수입
     head = ['날짜', '구분', '코드', '적요', '이름', '현금지출', '확인', '수입'];
-    rows = src.map(o => [o.time.slice(0, 10), '수입', o.typeCode === '' ? '' : Number(o.typeCode) || o.typeCode, typeLabel(o.type), o.name, o.cash || '', '', Number(o.amount) || 0]);
+    const ordered = src.slice().sort((a, b) => a.time.slice(0, 10).localeCompare(b.time.slice(0, 10)) || (Number(a.typeCode) || 99) - (Number(b.typeCode) || 99) || codeCmp(a.memberCode || '~', b.memberCode || '~'));
+    rows = ordered.map(o => [o.time.slice(0, 10), '수입', o.typeCode === '' ? '' : Number(o.typeCode) || o.typeCode, typeLabel(o.type), o.name, o.cash || '', '', Number(o.amount) || 0]);
   } else if (xFormat === 'daytype') {
     head = ['날짜', '코드', '적요', '건수', '수입'];
     const m = new Map();
     src.forEach(o => { const k = o.time.slice(0, 10) + '|' + o.type; if (!m.has(k)) m.set(k, [o.time.slice(0, 10), o.typeCode, typeLabel(o.type), 0, 0]); const x = m.get(k); x[3]++; x[4] += Number(o.amount) || 0; });
     rows = [...m.values()].sort((a, b) => a[0].localeCompare(b[0]) || (Number(a[1]) || 99) - (Number(b[1]) || 99));
+  } else if (xFormat === 'names') {
+    // 날짜별로 헌금한 사람 (같은 사람 한 번만), 교인번호 순, 10명씩 줄바꿈
+    head = ['날짜', '헌금명단', '인원'];
+    const byDay = new Map();
+    src.forEach(o => { const d = o.time.slice(0, 10); if (!byDay.has(d)) byDay.set(d, new Map()); const k = (o.memberCode || '') + '|' + o.name; byDay.get(d).set(k, { code: o.memberCode, name: o.name }); });
+    rows = [...byDay.keys()].sort().map(d => {
+      const ppl = [...byDay.get(d).values()].sort((a, b) => codeCmp(a.code || '~', b.code || '~') || a.name.localeCompare(b.name, 'ko'));
+      const lines = []; for (let i = 0; i < ppl.length; i += 10) lines.push(ppl.slice(i, i + 10).map(p => p.name).join(' '));
+      return [d, lines.join('\n'), ppl.length];
+    });
   } else {
     head = ['교인코드', '이름', '코드', '적요', '건수', '수입'];
     const m = new Map();
     src.forEach(o => { const k = (o.memberCode || '?' + o.name) + '|' + o.type; if (!m.has(k)) m.set(k, [o.memberCode, o.name, o.typeCode, typeLabel(o.type), 0, 0]); const x = m.get(k); x[4]++; x[5] += Number(o.amount) || 0; });
-    rows = [...m.values()].sort((a, b) => String(a[0]).localeCompare(String(b[0])) || (Number(a[2]) || 99) - (Number(b[2]) || 99));
+    rows = [...m.values()].sort((a, b) => codeCmp(a[0] || '~', b[0] || '~') || (Number(a[2]) || 99) - (Number(b[2]) || 99));
   }
   return { head, rows, src, range: r };
 }
@@ -1249,12 +1383,12 @@ function drawExport() {
   const amtCol = head.length - 1;
   const numCol = i => rows.length ? typeof rows[0][i] === 'number' : (i === amtCol);
   $('xTable').innerHTML = `<tr>${head.map((h, i) => `<th class="${numCol(i) ? 'num' : ''}">${h}</th>`).join('')}</tr>` +
-    (rows.length ? rows.slice(0, 500).map(r => `<tr>${r.map((c, i) => `<td class="${typeof c === 'number' ? 'num' : ''}">${typeof c === 'number' ? num(c) : esc(c)}</td>`).join('')}</tr>`).join('')
+    (rows.length ? rows.slice(0, 500).map(r => `<tr>${r.map((c, i) => `<td class="${typeof c === 'number' ? 'num' : ''}" style="${xFormat === 'names' && i === 1 ? 'white-space:pre;line-height:1.7' : ''}">${typeof c === 'number' ? num(c) : esc(c)}</td>`).join('')}</tr>`).join('')
       : `<tr><td colspan="${head.length}" class="muted" style="text-align:center;padding:24px">내보낼 내역이 없습니다.</td></tr>`);
   $('xMark').classList.add('hidden');
 }
 function exportName(ext) {
-  const r = periodRange('x'), kind = { detail: '재정형식', daytype: '날짜종류별', memtype: '교인종류별' }[xFormat];
+  const r = periodRange('x'), kind = { detail: '재정형식', daytype: '날짜종류별', memtype: '교인종류별', names: '헌금명단' }[xFormat];
   const span = r ? (r[0] === r[1] ? r[0] : r[0] + '_' + r[1]).replace(/-/g, '') : '전체';
   return `헌금수납_${kind}_${span}.${ext}`;
 }
@@ -1276,8 +1410,10 @@ async function copyText(text) {
 $('xCopy').onclick = async () => {
   const { head, rows, src } = exportRows();
   if (!rows.length) { toast('내보낼 내역이 없습니다.', 'warn'); return; }
-  const lines = ($('xHeader').checked ? [head] : []).concat(rows).map(r => r.map(c => String(c).replace(/[\t\n]/g, ' ')).join('\t'));
-  if (await copyText(lines.join('\n'))) { toast(`${rows.length}줄을 복사했습니다. 엑셀에서 붙여넣기(Ctrl+V) 하세요.`, 'ok', 3500); askMark(src); }
+  const text = xFormat === 'names'
+    ? (rows.length === 1 ? rows[0][1] : rows.map(r => r[0] + '\n' + r[1]).join('\n\n'))
+    : ($('xHeader').checked ? [head] : []).concat(rows).map(r => r.map(c => String(c).replace(/[\t\n]/g, ' ')).join('\t')).join('\n');
+  if (await copyText(text)) { toast(`${rows.length}줄을 복사했습니다. 엑셀에서 붙여넣기(Ctrl+V) 하세요.`, 'ok', 3500); if (xFormat !== 'names') askMark(src); }
   else toast('복사하지 못했습니다. 엑셀 파일로 내려받아 주세요.', 'err', 4000);
 };
 function download(blob, name) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
@@ -1286,7 +1422,7 @@ $('xCsv').onclick = () => {
   if (!rows.length) { toast('내보낼 내역이 없습니다.', 'warn'); return; }
   const q = c => { const s = String(c); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   const csv = '﻿' + [head].concat(rows).map(r => r.map(q).join(',')).join('\r\n');
-  download(new Blob([csv], { type: 'text/csv;charset=utf-8' }), exportName('csv')); askMark(src);
+  download(new Blob([csv], { type: 'text/csv;charset=utf-8' }), exportName('csv')); if (xFormat !== 'names') askMark(src);
 };
 $('xXlsx').onclick = () => {
   if (!window.XLSX) { toast('엑셀 기능을 불러오지 못했습니다. 인터넷 연결을 확인하거나 CSV를 쓰세요.', 'err', 5000); return; }
@@ -1297,7 +1433,7 @@ $('xXlsx').onclick = () => {
   rows.forEach((r, ri) => amtCols.forEach(ci => { const c = ws[XLSX.utils.encode_cell({ r: ri + 1, c: ci })]; if (c) c.z = '#,##0'; }));
   ws['!cols'] = head.map(h => ({ wch: h === '적요' ? 22 : h === '코드' || h === '구분' ? 6 : 11 }));
   const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, '헌금수납');
-  XLSX.writeFile(wb, exportName('xlsx')); askMark(src);
+  XLSX.writeFile(wb, exportName('xlsx')); if (xFormat !== 'names') askMark(src);
 };
 
 /* =========================================================
@@ -1307,14 +1443,14 @@ $('mQ').oninput = renderMembers; $('mFilter').onchange = renderMembers;
 function filteredMembers() {
   const q = $('mQ').value.trim(), f = $('mFilter').value;
   let list = q ? searchMembers(q, 9999) : DB.members.slice();
-  if (f === 'nocard') list = list.filter(m => !m.uids.length);
-  if (f === 'card') list = list.filter(m => m.uids.length);
+  if (f === 'nocard') list = list.filter(m => !m.stickers.length);
+  if (f === 'card') list = list.filter(m => m.stickers.length);
   if (f === 'nodef') list = list.filter(m => !m.defaults.length);
   return list;
 }
 function renderMembers() {
   const list = filteredMembers();
-  $('mCount').textContent = `${list.length}명 표시 · 전체 ${DB.members.length}명 · 스티커 등록 ${DB.members.filter(m => m.uids.length).length}명`;
+  $('mCount').textContent = `${list.length}명 표시 · 전체 ${DB.members.length}명 · 스티커 등록 ${DB.members.filter(m => m.stickers.length).length}명 · ${DB.members.reduce((s, m) => s + m.stickers.length, 0)}장`;
   const defs = m => m.defaults.map(d => `${d.type} ${num(d.amount)}`).join(', ');
   const shown = list.slice(0, 400);
   $('memBox').innerHTML = (window.innerWidth < 900
@@ -1322,7 +1458,7 @@ function renderMembers() {
         <div class="t">${memberLabel(m)}<div class="muted">${esc(m.code)}${m.defaults.length ? ' · ' + esc(defs(m)) : ''}</div></div><span class="muted">›</span></div>`).join('') + '</div>'
     : `<div class="scroll"><table class="list"><tr><th>교인코드</th><th>성명</th><th>직분</th><th>상태</th><th>기본 헌금</th><th>스티커</th><th></th></tr>` +
       shown.map(m => `<tr><td class="muted">${esc(m.code)}</td><td><b>${esc(m.name)}</b>${sameNameCount(m.name) > 1 ? '<span class="badge warn">동명이인</span>' : ''}</td><td>${esc(m.role)}</td><td>${esc(m.status)}</td>
-        <td>${esc(defs(m)) || '<span class="muted">-</span>'}</td><td>${m.uids.length ? `<span class="badge ok">${m.uids.length}장</span>` : '<span class="muted">-</span>'}</td>
+        <td>${esc(defs(m)) || '<span class="muted">-</span>'}</td><td>${m.stickers.length ? esc(m.stickers.map(s => stickerLabel(s.type)).join(', ')) : '<span class="muted">-</span>'}</td>
         <td class="num"><button class="sm" data-ed="${esc(m.code)}">편집</button></td></tr>`).join('') + '</table></div>')
     + (list.length > shown.length ? `<div class="muted" style="padding:8px">${list.length - shown.length}명 더 있음, 검색으로 좁혀 주세요.</div>` : '');
   $('memBox').querySelectorAll('[data-ed]').forEach(b => b.onclick = () => openEditor(memberByCode(b.dataset.ed)));
@@ -1331,12 +1467,14 @@ $('mAdd').onclick = () => openEditor(null);
 
 /* --- 교인 편집 --- */
 let ED = null;
-function nextCode() { let max = 0; DB.members.forEach(m => { const x = /^M(\d+)$/.exec(m.code); if (x) max = Math.max(max, +x[1]); }); return 'M' + String(max + 1).padStart(4, '0'); }
+/** 새 교인번호: 지금 쓰는 숫자 번호 중 가장 큰 것 + 1 */
+function nextCode() { let max = 0; DB.members.forEach(m => { const n = Number(m.code); if (m.code !== '' && !isNaN(n)) max = Math.max(max, n); }); return String(max + 1); }
 function openEditor(m) {
-  ED = { orig: m, isNew: !m, defaults: JSON.parse(JSON.stringify(m ? m.defaults : [])), uids: (m ? m.uids : []).slice() };
+  ED = { orig: m, isNew: !m, defaults: JSON.parse(JSON.stringify(m ? m.defaults : [])), stickers: JSON.parse(JSON.stringify(m ? m.stickers : [])) };
+  ED.regType = nextRegType('');
   $('mdTitle').textContent = m ? `${m.name} 님` : '교인 추가';
   $('mdCode').value = m ? m.code : nextCode(); $('mdName').value = m ? m.name : ''; $('mdRole').value = m ? m.role : '';
-  $('mdStatus').value = m ? m.status : '활동'; $('mdMemo').value = m ? m.memo || '' : '';
+  $('mdStatus').value = m ? m.status : '활동'; $('mdFamily').value = m ? m.family || '' : ''; $('mdMemo').value = m ? m.memo || '' : '';
   $('mdDelete').classList.toggle('hidden', !m);
   $('roleList').innerHTML = [...new Set(DB.members.map(x => x.role).filter(Boolean))].map(r => `<option>${esc(r)}</option>`).join('');
   drawEditor(); openSheet('edBg');
@@ -1345,8 +1483,8 @@ function openEditor(m) {
 }
 function edSnapshot() {
   if (!ED) return '';
-  return JSON.stringify([$('mdCode').value.trim(), $('mdName').value.trim(), $('mdRole').value.trim(), $('mdStatus').value.trim(), $('mdMemo').value.trim(),
-    ED.defaults.filter(d => d.amount > 0).map(d => d.type + ':' + d.amount), ED.uids]);
+  return JSON.stringify([$('mdCode').value.trim(), $('mdName').value.trim(), $('mdRole').value.trim(), $('mdStatus').value.trim(), $('mdFamily').value.trim(), $('mdMemo').value.trim(),
+    ED.defaults.filter(d => d.amount > 0).map(d => d.type + ':' + d.amount), ED.stickers]);
 }
 function edDirty() { return !!ED && sheetOpen('edBg') && edSnapshot() !== ED.snap; }
 function drawEditor() {
@@ -1357,19 +1495,37 @@ function drawEditor() {
     : '<tr><td class="muted">기본 헌금이 없습니다. 아래에서 추가하세요.</td></tr>';
   const used = new Set(ED.defaults.map(d => d.type));
   $('mdChips').innerHTML = DB.types.filter(t => !used.has(t.name)).map(t => `<button data-add="${esc(t.name)}">+ ${esc(t.name)}</button>`).join('');
-  $('mdUids').innerHTML = ED.uids.length ? ED.uids.map((u, i) => `<span>${esc(u)}<button class="sm" data-ru="${i}" aria-label="스티커 삭제" style="min-height:28px;padding:2px 8px">✕</button></span>`).join('') : '<span class="muted" style="background:none">등록된 스티커 없음</span>';
+  const has = new Set(ED.stickers.map(s => s.type));
+  $('mdTypes').innerHTML = typeChips(ED.regType, has);
+  $('mdTypes').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { ED.regType = b.dataset.t; drawEditor(); });
+  $('mdUids').innerHTML = ED.stickers.length
+    ? ED.stickers.map((s, i) => `<div class="stk"><b style="min-width:72px">${esc(stickerLabel(s.type))}</b><span class="u grow">${esc(s.uid)}</span><button class="sm" data-ru="${i}" aria-label="스티커 삭제">✕</button></div>`).join('')
+    : '<div class="muted">등록된 스티커 없음</div>';
+  if (NFC.state === 'on') $('mdNfcHint').innerHTML = `<span class="pulse"></span>지금 스티커를 대면 <b>[${esc(stickerLabel(ED.regType))}]</b> 봉투로 추가됩니다`;
   $('mdDefaults').querySelectorAll('.edType').forEach(s => s.onchange = () => { ED.defaults[s.dataset.i].type = s.value; drawEditor(); });
   $('mdDefaults').querySelectorAll('.edAmt').forEach(inp => inp.oninput = () => { const v = parseAmt(inp.value); ED.defaults[inp.dataset.i].amount = v; inp.value = v ? num(v) : ''; });
   $('mdDefaults').querySelectorAll('.edDel').forEach(b => b.onclick = () => { ED.defaults.splice(b.dataset.i, 1); drawEditor(); });
   $('mdChips').querySelectorAll('[data-add]').forEach(b => b.onclick = () => { ED.defaults.push({ type: b.dataset.add, amount: 0 }); drawEditor(); const ins = $('mdDefaults').querySelectorAll('.edAmt'); ins[ins.length - 1].focus(); });
-  $('mdUids').querySelectorAll('[data-ru]').forEach(b => b.onclick = () => { ED.uids.splice(b.dataset.ru, 1); drawEditor(); });
+  $('mdUids').querySelectorAll('[data-ru]').forEach(b => b.onclick = () => { ED.stickers.splice(b.dataset.ru, 1); drawEditor(); });
+}
+/** 편집 창에서 다음에 등록할 봉투 종류: 아직 스티커가 없는 종류 중 다음 것 */
+function nextRegType(cur) {
+  const names = DB.types.map(t => t.name), has = new Set(ED ? ED.stickers.map(s => s.type) : []);
+  const start = Math.max(0, names.indexOf(cur) + 1);
+  for (let k = 0; k < names.length; k++) { const n = names[(start + k) % names.length]; if (!has.has(n)) return n; }
+  return cur || names[0] || '';
 }
 function addUidToEditor(uid) {
   if (!ED) return;
-  const owner = memberByUid(uid);
-  if (owner && owner !== ED.orig) { beep(false); toast(`이미 ${owner.name}(${owner.code}) 님에게 등록된 스티커입니다.`, 'err', 4000); return; }
-  if (ED.uids.includes(uid)) { toast('이미 추가된 스티커입니다.', 'info'); return; }
-  ED.uids.push(uid); beep(true); drawEditor(); toast('스티커를 추가했습니다. [저장]을 눌러야 반영됩니다.', 'ok');
+  const hit = stickerOf(uid);
+  if (hit && hit.m !== ED.orig) { beep(false); toast(`이미 ${hit.m.name}(${hit.m.code}) 님의 ${stickerLabel(hit.s.type)} 스티커입니다.`, 'err', 4000); return; }
+  const mine = ED.stickers.find(s => s.uid === uid);
+  if (mine) { toast(`이미 이 분의 ${stickerLabel(mine.type)} 스티커로 등록되어 있습니다.`, 'info', 3000); return; }
+  const type = ED.regType;
+  ED.stickers.push({ uid, type }); beep(true);
+  ED.regType = nextRegType(type);
+  drawEditor();
+  toast(`${stickerLabel(type)} 스티커 추가. 다음: ${stickerLabel(ED.regType)} (저장을 눌러야 반영)`, 'ok', 2500);
 }
 $('mdCancel').onclick = () => tryClose('edBg');
 $('mdCancel2').onclick = () => tryClose('edBg');
@@ -1380,7 +1536,7 @@ $('mdSave').onclick = () => {
   const defaults = ED.defaults.filter(d => d.type && d.amount > 0), seen = new Set();
   for (const d of defaults) { if (seen.has(d.type)) { toast(`기본 헌금에 ${d.type}이(가) 두 번 있습니다.`, 'err'); return; } seen.add(d.type); }
   const m = ED.orig || {}, oldCode = m.code;
-  Object.assign(m, { code, name, role: $('mdRole').value.trim(), status: $('mdStatus').value.trim(), memo: $('mdMemo').value.trim(), defaults, uids: ED.uids.slice() });
+  Object.assign(m, { code, name, role: $('mdRole').value.trim(), status: $('mdStatus').value.trim(), family: $('mdFamily').value.trim(), memo: $('mdMemo').value.trim(), defaults, stickers: ED.stickers.slice() });
   Data.saveMember(m, ED.isNew, oldCode);
   closeSheet('edBg'); toast('저장했습니다.', 'ok');
   if (P && P.member === m) selectMember(m, P.method);
@@ -1396,19 +1552,18 @@ $('mdDelete').onclick = () => {
 
 /* --- 스티커 연속 등록 --- */
 let REG = { running: false, list: [], idx: 0, done: 0, skipped: 0 };
-$('regStart').onclick = () => { $('regSetup').classList.remove('hidden'); $('regRun').classList.add('hidden'); REG.running = false; openSheet('regBg'); };
+$('regStart').onclick = () => { const cur = $('regType').value; $('regType').innerHTML = DB.types.map(t => `<option value="${esc(t.name)}">${esc(t.name)} 봉투</option>`).join('') + '<option value="">개인 카드 (종류 없이 기본 헌금 전체)</option>'; if (cur) $('regType').value = cur; $('regSetup').classList.remove('hidden'); $('regRun').classList.add('hidden'); REG.running = false; openSheet('regBg'); };
 $('regClose').onclick = () => closeSheet('regBg');
 $('regGo').onclick = async () => {
   let list = DB.members.slice();
-  const scope = $('regScope').value;
-  if (scope === 'nocard') list = list.filter(m => !m.uids.length);
-  if (scope === 'active') list = list.filter(m => m.status === '활동');
-  list.sort($('regOrder').value === 'name' ? (a, b) => a.name.localeCompare(b.name, 'ko') || a.code.localeCompare(b.code) : (a, b) => a.code.localeCompare(b.code, 'ko', { numeric: true }));
+  const scope = $('regScope').value, rtype = $('regType').value;
+  if (scope === 'nocard') list = list.filter(m => !m.stickers.some(s => s.type === rtype));
+  list.sort($('regOrder').value === 'name' ? (a, b) => a.name.localeCompare(b.name, 'ko') || codeCmp(a.code, b.code) : (a, b) => codeCmp(a.code, b.code));
   if (!list.length) { toast('대상 교인이 없습니다.', 'warn'); return; }
   const from = $('regFrom').value.trim();
   let idx = 0;
   if (from) { idx = list.findIndex(m => m.name === from || m.code.toUpperCase() === from.toUpperCase()); if (idx < 0) idx = list.findIndex(m => m.name.includes(from)); if (idx < 0) { toast('시작할 교인을 대상 목록에서 찾지 못했습니다.', 'err'); return; } }
-  REG = { running: true, list, idx, done: 0, skipped: 0 };
+  REG = { running: true, list, idx, done: 0, skipped: 0, type: rtype };
   $('regSetup').classList.add('hidden'); $('regRun').classList.remove('hidden');
   if (NFC.supported && NFC.state !== 'on') await startNFC(true);
   drawReg();
@@ -1423,7 +1578,9 @@ function drawReg() {
   const m = REG.list[REG.idx];
   $('regProg').textContent = `${REG.idx + 1} / ${REG.list.length}`;
   $('regName').textContent = m.name;
-  $('regSub').innerHTML = `${esc(m.role || '')} · ${esc(m.code)}${m.uids.length ? ` · 이미 ${m.uids.length}장 등록됨` : ''}${sameNameCount(m.name) > 1 ? ' · <b style="color:var(--warn)">동명이인</b>' : ''}`;
+  $('regTypeBadge').textContent = stickerLabel(REG.type) + (REG.type ? ' 봉투' : '');
+  const same = m.stickers.filter(s => s.type === REG.type).length;
+  $('regSub').innerHTML = `${esc(m.role || '')} · ${esc(m.code)}${same ? ` · 이 봉투 스티커 이미 ${same}장` : ''}${sameNameCount(m.name) > 1 ? ' · <b style="color:var(--warn)">동명이인</b>' : ''}`;
   $('regWait').innerHTML = NFC.state === 'on' || !isTouch ? '<span class="pulse"></span>이 분 봉투의 스티커를 대세요'
     : NFC.supported ? '<button class="blue" type="button" style="width:100%;min-height:54px" onclick="startNFC(true)">NFC 켜기</button>'
     : nfcUnsupportedText();
@@ -1432,10 +1589,10 @@ function drawReg() {
 }
 function regAssign(uid) {
   const m = REG.list[REG.idx]; if (!m) return;
-  const owner = memberByUid(uid);
-  if (owner && owner !== m) { beep(false); toast(`이 스티커는 이미 ${owner.name}(${owner.code}) 님 것입니다.`, 'err', 3500); return; }
-  if (owner === m) { toast('이미 등록된 스티커입니다. 다음으로 넘어갑니다.', 'info'); }
-  else { Data.addUid(m, uid); REG.done++; beep(true); toast(`${m.name} 님 등록`, 'ok', 1200); }
+  const hit = stickerOf(uid);
+  if (hit && hit.m !== m) { beep(false); toast(`이 스티커는 이미 ${hit.m.name}(${hit.m.code}) 님의 ${stickerLabel(hit.s.type)} 스티커입니다.`, 'err', 3500); return; }
+  if (hit) { beep(false); toast(`이미 이 분의 ${stickerLabel(hit.s.type)} 스티커로 등록되어 있습니다. 다른 봉투인지 확인하세요.`, 'warn', 3500); return; }
+  Data.addUid(m, uid, REG.type); REG.done++; beep(true); toast(`${m.name} 님 ${stickerLabel(REG.type)} 등록`, 'ok', 1200);
   REG.idx++; drawReg();
 }
 $('regSkip').onclick = () => { REG.skipped++; REG.idx++; drawReg(); };
@@ -1454,7 +1611,7 @@ function renderSettings() {
   $('setDup').disabled = SERVER;
   $('setDevice').value = DB.settings.device || ''; $('setDup').value = DB.settings.dupMin; $('setAuto').value = DB.settings.autoNext === false ? '0' : '1';
   $('lastExport').textContent = DB.settings.lastExport ? '마지막 전체 백업: ' + DB.settings.lastExport : '아직 전체 백업을 내려받은 적이 없습니다.';
-  $('dataInfo').textContent = `교인 ${DB.members.length}명 · 헌금내역 ${DB.offerings.length}건 · 스티커 ${DB.members.reduce((s, m) => s + m.uids.length, 0)}장`;
+  $('dataInfo').textContent = `교인 ${DB.members.length}명 · 헌금내역 ${DB.offerings.length}건 · 스티커 ${DB.members.reduce((s, m) => s + m.stickers.length, 0)}장`;
   $('typeTable').innerHTML = '<tr><th>코드</th><th>헌금종류</th><th>적요(재정)</th><th class="num">사용</th><th></th></tr>' + DB.types.map((t, i) => {
     const n = DB.offerings.filter(o => o.type === t.name).length;
     return `<tr><td>${esc(t.code)}</td><td>${esc(t.name)}</td><td class="muted">${esc(typeLabel(t.name))}</td><td class="num">${num(n)}</td><td class="num">${n || SERVER ? '' : `<button class="sm danger" data-dt="${i}">삭제</button>`}</td></tr>`;
@@ -1484,8 +1641,10 @@ $('resetBtn').onclick = () => {
 $('exportBtn').onclick = () => {
   if (!window.XLSX) { toast('엑셀 기능을 불러오지 못했습니다. 인터넷 연결을 확인하세요.', 'err', 5000); return; }
   const wb = XLSX.utils.book_new();
-  const mem = [['교인코드', '성명', '직분', '상태', '카드UID', '메모']].concat(DB.members.map(m => [m.code, m.name, m.role, m.status, m.uids.join(','), m.memo || '']));
+  const mem = [['교인코드', '성명', '직분', '상태', '가족', '메모']].concat(DB.members.map(m => [m.code, m.name, m.role, m.status, m.family || '', m.memo || '']));
+  const stkRows = [['카드UID', '교인코드', '성명', '헌금종류']]; DB.members.forEach(m => m.stickers.forEach(s => stkRows.push([s.uid, m.code, m.name, s.type])));
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(mem), '교인명부');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(stkRows), '스티커');
   const offs = [['일시', '코드', '헌금종류', '성명', '현금지출', '확인', '금액', '교인코드', '기기', '상태', '비고', '내보냄']]
     .concat(DB.offerings.map(o => [o.time, o.typeCode, o.type, o.name, o.cash, o.check, Number(o.amount) || 0, o.memberCode, o.device, o.status, o.note, o.exported || '']));
   const ws2 = XLSX.utils.aoa_to_sheet(offs);
@@ -1522,7 +1681,9 @@ $('importFile').onchange = async e => {
     offRows.forEach(r => { const n = s(r['헌금종류']); if (n && !types.some(t => t.name === n)) types.push({ code: Number(r['코드']) || (Math.max(0, ...types.map(t => t.code)) + 1), name: n }); });
     types.sort((a, b) => a.code - b.code);
     const members = memRows.filter(r => s(r['교인코드']) || s(r['성명'])).map(r => ({ code: s(r['교인코드']).toUpperCase(), name: s(r['성명']), role: s(r['직분']), status: s(r['상태']),
-      uids: s(r['카드UID']).split(/[,\s]+/).map(normUid).filter(Boolean), memo: s(r['메모']), defaults: [] }));
+      family: s(r['가족']), stickers: s(r['카드UID']).split(/[,\s]+/).map(normUid).filter(Boolean).map(u => ({ uid: u, type: '' })), memo: s(r['메모']), defaults: [] }));
+    const stkSheet = rows('스티커');
+    if (stkSheet) { members.forEach(m => { m.stickers = []; }); stkSheet.forEach(r => { const m = members.find(x => x.code === s(r['교인코드']).toUpperCase()), u = normUid(r['카드UID']); if (m && u) m.stickers.push({ uid: u, type: s(r['헌금종류']) }); }); }
     defRows.forEach(r => { const m = members.find(x => x.code === s(r['교인코드']).toUpperCase()), a = parseAmt(r['기본금액']); if (m && s(r['헌금종류']) && a) m.defaults.push({ type: s(r['헌금종류']), amount: a }); });
     const cnt = {}; members.forEach(m => { cnt[m.name] = (cnt[m.name] || 0) + 1; });
     const toTime = v => v instanceof Date ? fmtDT(v) : s(v);
@@ -1556,7 +1717,7 @@ if (SERVER) {
   setInterval(poll, 30000);
   if (Sync.session && Sync.session.exp > Date.now()) bootstrap(); else needLogin();
 } else if (!window.SEED_DATA && !DB.members.length) setTimeout(() => toast('교인 데이터가 없습니다. 설정에서 엑셀을 불러오세요.', 'warn', 5000), 300);
-renderSync(); renderNfcBox(); renderMemberPanel(); renderToday(); focusScan();
+renderSync(); renderNfcBox(); drawPayMode(); renderMemberPanel(); renderToday(); focusScan();
 </script>
 </body>
 </html>
