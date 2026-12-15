@@ -43,10 +43,10 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 0 calc(1
       <div><b>수입</b><span class="d">헌금 수납 (NFC 봉투) · 헌금내역 · 집계 · 재정 내보내기</span></div>
       <span class="tag lock">허가된 계정</span>
     </a>
-    <a class="tile soon" href="expense/">
+    <a class="tile" href="expense/">
       <div class="ic" style="background:#b42318">↗</div>
-      <div><b>지출</b><span class="d">지출 기록 · 결재</span></div>
-      <span class="tag">준비 중</span>
+      <div><b>지출</b><span class="d">지출 입력 · 내역 · 예산 집행 현황</span></div>
+      <span class="tag lock">허가된 계정</span>
     </a>
     <a class="tile soon" href="attendance/">
       <div class="ic" style="background:#0969da">✓</div>
@@ -73,7 +73,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 0 calc(1
       location.reload();
     };
   } else {
-    el.textContent = '[수입]을 누르면 구글 계정으로 로그인합니다. 허가된 계정만 들어갈 수 있습니다.';
+    el.textContent = '[수입]·[지출]을 누르면 구글 계정으로 로그인합니다. 허가된 계정만 들어갈 수 있습니다.';
   }
 })();
 </script>
