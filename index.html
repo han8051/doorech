@@ -13,18 +13,17 @@ body{font-family:"Malgun Gothic","Apple SD Gothic Neo",-apple-system,"Noto Sans 
 header{background:var(--navy);color:#fff;padding:18px 20px;padding-top:calc(18px + env(safe-area-inset-top))}
 header h1{margin:0;font-size:20px}
 header p{margin:4px 0 0;color:#c9d6e8;font-size:14px}
-main{flex:1;width:100%;max-width:720px;margin:0 auto;padding:20px 16px 32px}
-.menu{display:grid;gap:14px;grid-template-columns:1fr}
-@media (min-width:640px){.menu{grid-template-columns:1fr 1fr 1fr}}
-.tile{display:flex;align-items:center;gap:16px;background:#fff;border:1px solid var(--line);border-radius:16px;padding:20px;color:inherit;text-decoration:none;min-height:96px;position:relative}
-@media (min-width:640px){.tile{flex-direction:column;align-items:flex-start;min-height:170px}}
+main{flex:1;width:100%;max-width:960px;margin:0 auto;padding:16px 12px 28px}
+.menu{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+@media (min-width:640px){.menu{grid-template-columns:repeat(3,1fr)}}
+@media (min-width:900px){.menu{grid-template-columns:repeat(4,1fr)}}
+.tile{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;color:inherit;text-decoration:none;min-height:70px;position:relative}
 .tile:active{transform:scale(.98)}
-.tile .ic{width:52px;height:52px;border-radius:14px;display:flex;align-items:center;justify-content:center;font-size:26px;flex:none;color:#fff}
-.tile b{display:block;font-size:20px}
-.tile span.d{display:block;color:var(--muted);font-size:14px;margin-top:4px;line-height:1.4}
-.tile .tag{position:absolute;top:12px;right:12px;font-size:12px;padding:3px 9px;border-radius:10px;background:#eef1f5;color:#3d4a5a}
-.tile .tag.lock{background:#ddf4ff;color:#0a3069}
-.tile.soon{opacity:.6}
+.tile .ic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;flex:none;color:#fff;letter-spacing:-.5px}
+.tile b{display:block;font-size:16px;line-height:1.3;word-break:keep-all}
+.tile .st{display:block;font-size:12px;color:#8c959f;margin-top:2px}
+.tile .st.lock{color:#0a3069}
+.tile.soon b{color:#57606a}
 .who{margin-top:22px;font-size:14px;color:var(--muted);text-align:center;line-height:1.6}
 .who b{color:#1f2328}
 .who button{border:1px solid #c9ced6;background:#fff;border-radius:8px;padding:4px 10px;font:inherit;font-size:13px;cursor:pointer;margin-left:6px}
@@ -39,19 +38,37 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 0 calc(1
 <main>
   <div class="menu">
     <a class="tile" href="income/">
-      <div class="ic" style="background:#1a7f37">₩</div>
-      <div><b>수입</b><span class="d">헌금 수납 (NFC 봉투) · 헌금내역 · 집계 · 재정 내보내기</span></div>
-      <span class="tag lock">허가된 계정</span>
+      <div class="ic" style="background:#1a7f37">수입</div><div><b>수입</b><span class="st lock">로그인 필요</span></div>
     </a>
     <a class="tile" href="expense/">
-      <div class="ic" style="background:#b42318">↗</div>
-      <div><b>지출</b><span class="d">지출 입력 · 내역 · 예산 집행 현황</span></div>
-      <span class="tag lock">허가된 계정</span>
+      <div class="ic" style="background:#b42318">지출</div><div><b>지출</b><span class="st lock">로그인 필요</span></div>
     </a>
     <a class="tile soon" href="attendance/">
-      <div class="ic" style="background:#0969da">✓</div>
-      <div><b>교인출결관리</b><span class="d">예배 · 모임 출석</span></div>
-      <span class="tag">준비 중</span>
+      <div class="ic" style="background:#0969da">출결</div><div><b>교인출결관리</b><span class="st">준비 중</span></div>
+    </a>
+    <a class="tile soon" href="soon/?t=초등부 예배현황">
+      <div class="ic" style="background:#bf3989">초등</div><div><b>초등부 예배현황</b><span class="st">준비 중</span></div>
+    </a>
+    <a class="tile soon" href="soon/?t=북부시찰회 회계">
+      <div class="ic" style="background:#8250df">시찰</div><div><b>북부시찰회 회계</b><span class="st">준비 중</span></div>
+    </a>
+    <a class="tile soon" href="soon/?t=장로회 회계">
+      <div class="ic" style="background:#6639ba">장로</div><div><b>장로회 회계</b><span class="st">준비 중</span></div>
+    </a>
+    <a class="tile soon" href="soon/?t=자립연금위원회 회계">
+      <div class="ic" style="background:#9a6700">연금</div><div><b>자립연금위원회 회계</b><span class="st">준비 중</span></div>
+    </a>
+    <a class="tile soon" href="soon/?t=울산노회 회계">
+      <div class="ic" style="background:#1f3a5f">노회</div><div><b>울산노회 회계</b><span class="st">준비 중</span></div>
+    </a>
+    <a class="tile soon" href="soon/?t=공통공지방">
+      <div class="ic" style="background:#cf222e">공지</div><div><b>공통공지방</b><span class="st">준비 중</span></div>
+    </a>
+    <a class="tile soon" href="soon/?t=주보">
+      <div class="ic" style="background:#0a7d6f">주보</div><div><b>주보</b><span class="st">준비 중</span></div>
+    </a>
+    <a class="tile soon" href="soon/?t=교인관리">
+      <div class="ic" style="background:#57606a">교인</div><div><b>교인관리</b><span class="st">준비 중</span></div>
     </a>
   </div>
   <div class="who" id="who"></div>
@@ -73,7 +90,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 0 calc(1
       location.reload();
     };
   } else {
-    el.textContent = '[수입]·[지출]을 누르면 구글 계정으로 로그인합니다. 허가된 계정만 들어갈 수 있습니다.';
+    el.textContent = '[수입]·[지출]은 구글 계정으로 로그인하며, 허가된 계정만 들어갈 수 있습니다.';
   }
 })();
 </script>
