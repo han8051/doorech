@@ -26,7 +26,8 @@ main{flex:1;width:100%;max-width:960px;margin:0 auto;padding:16px 12px 28px}
 .dept h2{margin:0 0 10px;font-size:17px;color:#1f2328}
 .btns{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .btns a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:46px;padding:6px 4px;border-radius:10px;background:var(--c);color:#fff;text-decoration:none;font-size:14px;font-weight:bold;word-break:keep-all;line-height:1.25}
-.btns a.soon{opacity:.85}
+.btns a.off{opacity:.6}
+.dept h2 .soon{font-size:12px;font-weight:normal;color:#8c959f;margin-left:8px}
 .btns a:active{transform:scale(.97)}
 @media (max-width:360px){.btns a{font-size:13px}}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 0 calc(12px + env(safe-area-inset-bottom))}
@@ -37,32 +38,27 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 0 calc(1
 <main>
   <div id="list"></div>
 </main>
+<script src="config.js"></script>
 <script>
-/* 부서와 버튼 목록. 버튼을 늘리려면 BTNS 에 이름을 추가하고,
-   실제 화면(시트)이 생기면 LINKS 에 '부서|버튼': '주소' 를 적으면 됩니다.
-   주소가 없는 버튼은 "준비 중" 화면으로 갑니다. */
-const DEPTS = [
-  ['유치부', '#e3742b'], ['유년부', '#1a7f37'], ['초등부', '#bf3989'],
-  ['중고등부', '#0969da'], ['대청부', '#6639ba']
-];
-const BTNS = ['회계', '교사출결', '학생출결', '보고서'];
-const LINKS = {
-  // '초등부|회계': 'https://docs.google.com/spreadsheets/d/...',
-};
+/* 부서와 버튼 목록. 부서·색·시트 연결은 config.js 에서 정합니다.
+   각 버튼은 dept/?d=부서#화면 으로 열립니다. 버튼을 늘리려면 BTNS 에 [이름, 화면] 을 추가합니다. */
+const CFG = window.WORSHIP_CONFIG || { depts: {} };
+const BTNS = [['회계', '회계'], ['교사출결', '교사출결'], ['학생출결', '학생출결'], ['보고서', '보고서']];
 const list = document.getElementById('list');
-DEPTS.forEach(([d, color]) => {
+Object.keys(CFG.depts).forEach(d => {
+  const color = CFG.depts[d].color || '#1f3a5f', ready = !!CFG.depts[d].apiUrl;
   const sec = document.createElement('section');
   sec.className = 'dept';
   sec.style.setProperty('--c', color);
   const h = document.createElement('h2');
   h.textContent = d + ' 예배현황';
+  if (!ready) { const s = document.createElement('span'); s.className = 'soon'; s.textContent = '준비 중'; h.appendChild(s); }
   const row = document.createElement('div');
   row.className = 'btns';
-  BTNS.forEach(n => {
+  BTNS.forEach(([n, v]) => {
     const a = document.createElement('a');
-    const url = LINKS[d + '|' + n];
-    a.href = url || ('../soon/?t=' + encodeURIComponent(d + ' ' + n));
-    if (url) { a.target = '_blank'; a.rel = 'noopener'; } else a.className = 'soon';
+    a.href = 'dept/?d=' + encodeURIComponent(d) + '#' + encodeURIComponent(v);
+    if (!ready) a.className = 'off';
     a.textContent = n;
     row.appendChild(a);
   });
