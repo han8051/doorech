@@ -154,7 +154,7 @@ main{max-width:1180px;margin:0 auto;padding:8px}
 /* ---- 장로회 회계 추가 ---- */
 :root{--navy:#3b2a6b;--green:#1a7f37}
 header{background:var(--navy)}
-nav#bottomnav{grid-template-columns:repeat(4,1fr)}
+nav#bottomnav{grid-template-columns:repeat(5,1fr)}
 .toast{pointer-events:none}
 .kindSeg button.on[data-k="수입"]{background:var(--green)}
 .kindSeg button.on[data-k="지출"]{background:var(--red)}
@@ -179,6 +179,23 @@ nav#bottomnav{grid-template-columns:repeat(4,1fr)}
 .mm .r{text-align:right;font-size:13px;white-space:nowrap}
 .tag{display:inline-block;font-size:12px;border-radius:6px;padding:2px 7px;font-weight:bold}
 .tag.ok{background:#dafbe1;color:#1a7f37}.tag.part{background:#fff8c5;color:#7d4e00}.tag.no{background:#f6f8fa;color:#57606a}
+.sess{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+.sess::-webkit-scrollbar{display:none}
+.sess button{flex:none;min-width:64px;min-height:54px;padding:4px 8px;border-radius:12px;background:#f6f8fa;line-height:1.2;font-size:15px}
+.sess button small{display:block;font-size:11px;color:var(--muted)}
+.sess button.on{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:bold}
+.sess button.on small{color:#d8cff0}
+.attBig{display:flex;align-items:baseline;gap:8px;margin-top:10px}
+.attBig b{font-size:30px;color:var(--green)}
+.ap{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid #f0f1f3;border-radius:0;min-height:52px;padding:6px 4px;background:none}
+.ap .ck{flex:none;width:30px;height:30px;border:2px solid #c9ced6;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px;color:#fff}
+.ap.on{background:#f0f8f2}
+.ap.on .ck{background:var(--green);border-color:var(--green)}
+.ap .grow b{font-size:17px}
+.ap .grow span{font-size:13px;color:var(--muted);margin-left:6px}
+.ap .r{font-size:12px;color:var(--muted);white-space:nowrap}
+.ap.pend .ck{border-style:dashed}
+@media (min-width:960px){ #apBox{display:grid;grid-template-columns:1fr 1fr;column-gap:16px} }
 @media (min-width:960px){ .bcols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start} }
 </style>
 </head>
@@ -186,7 +203,7 @@ nav#bottomnav{grid-template-columns:repeat(4,1fr)}
 <header>
   <a class="home" href="../" aria-label="메인 화면">‹ 메인</a>
   <h1>장로회 회계</h1>
-  <nav id="topnav"><button data-v="in" class="on">입력</button><button data-v="list">내역</button><button data-v="bud">예결산</button><button data-v="dues">회비</button></nav>
+  <nav id="topnav"><button data-v="in" class="on">입력</button><button data-v="list">내역</button><button data-v="bud">예결산</button><button data-v="dues">회비</button><button data-v="att">출석</button></nav>
   <div class="st"><span>잔액</span> <b id="hdTotal">0원</b><br><span id="hdSync"></span></div>
 </header>
 <div id="toast" class="toast"></div>
@@ -299,6 +316,23 @@ nav#bottomnav{grid-template-columns:repeat(4,1fr)}
     </div>
     <div class="card" id="dBox" style="padding:4px 10px"></div>
   </section>
+
+  <!-- ========== 출석 ========== -->
+  <section id="vAtt" class="hidden">
+    <div class="card">
+      <div class="sess" id="sessBox"></div>
+      <div class="row" style="margin-top:10px">
+        <input id="aName" class="grow" placeholder="모임 이름 (예: 정기월례회)" autocomplete="off">
+        <input type="date" id="aDate" style="width:150px;flex:none">
+      </div>
+      <div class="attBig"><b class="num" id="aCnt">0</b><span>명 참석</span><span class="muted" id="aOf"></span></div>
+      <div class="muted" id="aArea"></div>
+      <div class="row" style="margin-top:10px"><input id="aq" class="grow" placeholder="이름 · 교회 검색" autocomplete="off" inputmode="search"></div>
+      <div class="seg" id="aSeg" style="margin-top:10px"><button data-a="" class="on">전체</button><button data-a="동부">동부</button><button data-a="중부">중부</button><button data-a="서부">서부</button><button data-a="북부">북부</button><button data-a="참석">참석만</button></div>
+      <div class="muted" style="margin-top:8px">이름을 누르면 참석 ✓, 다시 누르면 취소됩니다. 시트 [출석] 탭에 바로 기록됩니다.</div>
+    </div>
+    <div class="card" style="padding:4px 10px"><div id="apBox"></div></div>
+  </section>
 </main>
 
 <nav id="bottomnav">
@@ -306,6 +340,7 @@ nav#bottomnav{grid-template-columns:repeat(4,1fr)}
   <button data-v="list"><span class="i">☰</span>내역</button>
   <button data-v="bud"><span class="i">◔</span>예결산</button>
   <button data-v="dues"><span class="i">☺</span>회비</button>
+  <button data-v="att"><span class="i">✓</span>출석</button>
 </nav>
 
 <!-- 항목 고르기 -->
@@ -385,10 +420,10 @@ function toast(msg, kind, ms) {
 }
 
 /* ---------------- 자료 ---------------- */
-const DB = Object.assign({ items: [], members: [], entries: [], period: { from: '', to: '' }, term: '', org: '', account: '' }, lsGet(CACHE_KEY) || {});
-const Sync = { session: lsGet(SESSION_KEY), outbox: lsGet(OUTBOX_KEY) || [], busy: false, state: 'ok' };
+const DB = Object.assign({ att: null, items: [], members: [], entries: [], period: { from: '', to: '' }, term: '', org: '', account: '' }, lsGet(CACHE_KEY) || {});
+const Sync = { session: lsGet(SESSION_KEY), outbox: lsGet(OUTBOX_KEY) || [], busy: false, state: 'ok', inflight: null };
 const PREF = Object.assign({ unit: 1, kind: '수입' }, lsGet(PREF_KEY) || {});
-const persist = () => { lsSet(CACHE_KEY, { items: DB.items, members: DB.members, entries: DB.entries, period: DB.period, term: DB.term, org: DB.org, account: DB.account }); lsSet(OUTBOX_KEY, Sync.outbox); };
+const persist = () => { lsSet(CACHE_KEY, { att: DB.att, items: DB.items, members: DB.members, entries: DB.entries, period: DB.period, term: DB.term, org: DB.org, account: DB.account }); lsSet(OUTBOX_KEY, Sync.outbox); };
 const live = e => e.status !== '취소';
 const itemsOf = k => DB.items.filter(i => i.kind === k);
 const findItem = (k, n) => DB.items.find(i => i.kind === k && i.name === n);
@@ -433,6 +468,7 @@ function applyBoot(r) {
     DB.entries = DB.entries.filter(e => pend.has(e.id)).concat(r.entries.filter(e => !pend.has(e.id)));
     sortEntries();
   }
+  if (r.att !== undefined) { DB.att = r.att; Sync.outbox.forEach(op => applyAttOp(op)); } // 아직 안 보낸 출석 체크는 다시 얹음
   if (r.user && Sync.session) Sync.session.email = r.user;
   persist();
 }
@@ -454,7 +490,7 @@ async function flush() {
   Sync.busy = true; renderSync();
   try {
     while (Sync.outbox.length) {
-      const op = Sync.outbox[0];
+      const op = Sync.outbox[0]; Sync.inflight = op;
       try { await api(op.action, op); }
       catch (e) {
         if (e.code === 'network' || e.code === 'busy') { Sync.state = 'offline'; setTimeout(flush, 15000); return; }
@@ -464,7 +500,7 @@ async function flush() {
       }
       Sync.outbox.shift(); persist(); Sync.state = 'ok';
     }
-  } finally { Sync.busy = false; renderSync(); renderSide(); if (curView === 'list') renderList(); }
+  } finally { Sync.busy = false; Sync.inflight = null; renderSync(); renderSide(); if (curView === 'list') renderList(); if (curView === 'att') renderAtt(); }
 }
 function renderSync() {
   const el = $('hdSync'), n = Sync.outbox.length;
@@ -524,13 +560,13 @@ document.querySelectorAll('.sheetBg').forEach(bg => {
 
 /* ---------------- 화면 전환 ---------------- */
 let curView = 'in';
-const VIEWS = { in: 'vIn', list: 'vList', bud: 'vBud', dues: 'vDues' };
+const VIEWS = { in: 'vIn', list: 'vList', bud: 'vBud', dues: 'vDues', att: 'vAtt' };
 function showView(v, fromPop) {
   if (v === curView) return;
   curView = v;
   Object.keys(VIEWS).forEach(k => $(VIEWS[k]).classList.toggle('hidden', k !== v));
   document.querySelectorAll('[data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  if (v === 'list') renderList(); if (v === 'bud') renderBud(); if (v === 'dues') renderDues();
+  if (v === 'list') renderList(); if (v === 'bud') renderBud(); if (v === 'dues') renderDues(); if (v === 'att') renderAtt();
   if (!fromPop && v !== 'in') history.pushState({ v }, '');
   scrollTo(0, 0);
 }
@@ -878,10 +914,76 @@ function renderDues() {
   });
 }
 
+/* ---------------- 출석 ---------------- */
+let aSess = Number(PREF.sess) || 0, aFilt = '';
+const attPeople = () => (DB.att && DB.att.people) || [];
+const attCount = s => attPeople().filter(p => p.marks[s - 1]).length;
+/** 다음에 체크할 회차: 저장해 둔 회차, 없으면 날짜가 정해진 마지막 회차, 그것도 없으면 1회 */
+function defaultSess() {
+  if (aSess >= 1 && aSess <= 10) return aSess;
+  const ss = (DB.att && DB.att.sessions) || [];
+  const t = today(); let pick = 1;
+  ss.forEach(x => { if (x.date && x.date <= t) pick = x.s; });
+  return pick;
+}
+function applyAttOp(op) {
+  if (!DB.att) return;
+  if (op.action === 'attSet') op.changes.forEach(c => { const p = attPeople().find(x => x.row === c.row && x.name === c.name) || attPeople().find(x => x.name === c.name && x.church === c.church); if (p) p.marks[c.s - 1] = !!c.on; });
+  if (op.action === 'attMeta') { const x = DB.att.sessions[op.s - 1]; if (x) { if (op.name != null) x.name = op.name; if (op.date != null) x.date = op.date; } }
+}
+let attT;
+/** 체크는 짧은 시간 안에 여러 번 눌러도 한 번에 묶어서 보냄 */
+function queueAtt(c) {
+  if (!SERVER) return toast('서버와 연결되지 않았습니다 (elder/config.js 확인).', 'err', 3500);
+  if (!Sync.session) return needLogin();
+  const last = Sync.outbox[Sync.outbox.length - 1];
+  if (last && last.action === 'attSet' && last !== Sync.inflight) {
+    last.changes = last.changes.filter(x => !(x.row === c.row && x.s === c.s)); last.changes.push(c);
+  } else Sync.outbox.push({ action: 'attSet', id: newId(), changes: [c] });
+  persist(); renderSync();
+  clearTimeout(attT); attT = setTimeout(flush, 900);
+}
+function attMeta(f) {
+  if (!SERVER || !Sync.session) return;
+  const op = Object.assign({ action: 'attMeta', id: newId(), s: aSess }, f);
+  applyAttOp(op); queue(op);
+}
+function renderAtt() {
+  aSess = defaultSess();
+  if (!DB.att) { $('apBox').innerHTML = '<div class="muted" style="padding:10px">시트에 [출석] 탭이 없습니다.</div>'; return; }
+  const ss = DB.att.sessions, cur = ss[aSess - 1] || {};
+  $('sessBox').innerHTML = ss.map(x => `<button type="button" data-s="${x.s}" class="${x.s === aSess ? 'on' : ''}">${x.s}회 · ${attCount(x.s)}<small>${x.date ? esc(x.date.slice(5).replace('-', '/')) : '날짜 없음'}</small></button>`).join('');
+  $('sessBox').querySelectorAll('button').forEach(b => b.onclick = () => { aSess = Number(b.dataset.s); PREF.sess = aSess; lsSet(PREF_KEY, PREF); renderAtt(); });
+  const on = $('sessBox').querySelector('.on'); if (on && on.scrollIntoViewIfNeeded) on.scrollIntoViewIfNeeded();
+  if (document.activeElement !== $('aName')) $('aName').value = cur.name || '';
+  $('aDate').value = cur.date || '';
+  const people = attPeople(), cnt = attCount(aSess);
+  $('aCnt').textContent = cnt; $('aOf').textContent = `/ 명단 ${people.length}명`;
+  const by = {}; people.forEach(p => { if (p.marks[aSess - 1]) by[p.area || '기타'] = (by[p.area || '기타'] || 0) + 1; });
+  $('aArea').textContent = Object.keys(by).length ? Object.keys(by).map(k => `${k} ${by[k]}`).join(' · ') : '';
+  const q = $('aq').value.trim().toLowerCase(), pend = new Set();
+  Sync.outbox.forEach(op => { if (op.action === 'attSet') op.changes.forEach(c => { if (c.s === aSess) pend.add(c.row + '|' + c.name); }); });
+  const list = people.filter(p => (!aFilt || (aFilt === '참석' ? p.marks[aSess - 1] : p.area === aFilt)) && (!q || (p.name + ' ' + p.church).toLowerCase().includes(q)));
+  $('apBox').innerHTML = list.length ? list.map((p, i) => `<button type="button" class="ap ${p.marks[aSess - 1] ? 'on' : ''} ${pend.has(p.row + '|' + p.name) ? 'pend' : ''}" data-i="${i}"><span class="ck">${p.marks[aSess - 1] ? '✓' : ''}</span>
+    <div class="grow"><b>${esc(p.name)}</b><span>${esc(p.church)} · ${esc(p.area)}</span></div><span class="r">${p.marks.filter(Boolean).length}/10</span></button>`).join('')
+    : '<div class="muted" style="padding:10px">해당하는 사람이 없습니다.</div>';
+  $('apBox').querySelectorAll('.ap').forEach(b => b.onclick = () => {
+    const p = list[b.dataset.i], v = !p.marks[aSess - 1];
+    p.marks[aSess - 1] = v;
+    if (v && !DB.att.sessions[aSess - 1].date) attMeta({ date: today() }); // 첫 체크 때 날짜가 비어 있으면 오늘로
+    queueAtt({ row: p.row, name: p.name, church: p.church, s: aSess, on: v });
+    renderAtt();
+  });
+}
+$('aq').addEventListener('input', renderAtt);
+document.querySelectorAll('#aSeg button').forEach(b => b.onclick = () => { aFilt = b.dataset.a; document.querySelectorAll('#aSeg button').forEach(x => x.classList.toggle('on', x === b)); renderAtt(); });
+$('aName').addEventListener('change', () => { attMeta({ name: $('aName').value.trim() }); renderAtt(); });
+$('aDate').addEventListener('change', () => { attMeta({ date: $('aDate').value }); renderAtt(); });
+
 /* ---------------- 시작 ---------------- */
 function renderAll() {
   setItem(F.item); renderSide(); renderSync(); renderHeader();
-  if (curView === 'list') renderList(); if (curView === 'bud') renderBud(); if (curView === 'dues') renderDues();
+  if (curView === 'list') renderList(); if (curView === 'bud') renderBud(); if (curView === 'dues') renderDues(); if (curView === 'att') renderAtt();
 }
 setUnit(PREF.unit); setKind(F.kind);
 if (!SERVER) $('cfgNotice').classList.remove('hidden');
