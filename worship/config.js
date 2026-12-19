@@ -8,7 +8,7 @@ window.WORSHIP_CONFIG = {
   depts: {
     '유치부':   { color: '#e3742b', apiUrl: '', sheetUrl: '' },
     '유년부':   { color: '#1a7f37', apiUrl: '', sheetUrl: '' },
-    '초등부':   { color: '#bf3989', apiUrl: '', sheetUrl: 'https://docs.google.com/spreadsheets/d/1dCMiIUDbPPGH829Kq7ZJofjzv7gCQh02Xk9hmIYpJ1U/edit' },
+    '초등부':   { color: '#bf3989', apiUrl: 'https://script.google.com/macros/s/AKfycbzIfmJynU3tVT63u-htuRm0o1Ks1cFXfXf4yBa8jObOctoCd35yjJ-kuYx6QPyYtRZf/exec', sheetUrl: 'https://docs.google.com/spreadsheets/d/1dCMiIUDbPPGH829Kq7ZJofjzv7gCQh02Xk9hmIYpJ1U/edit' },
     '중고등부': { color: '#0969da', apiUrl: '', sheetUrl: '' },
     '대청부':   { color: '#6639ba', apiUrl: '', sheetUrl: '' },
   },
