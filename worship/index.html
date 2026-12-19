@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a5f">
+<title>부서별 예배현황 · 두레교회</title>
+<style>
+:root{--navy:#1f3a5f;--line:#e3e6ea;--muted:#5f6b7a;--bg:#f3f4f6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{font-family:"Malgun Gothic","Apple SD Gothic Neo",-apple-system,"Noto Sans KR",sans-serif;background:var(--bg);color:#1f2328;min-height:100vh;display:flex;flex-direction:column}
+header{background:var(--navy);color:#fff;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px}
+header a{color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.45);border-radius:10px;padding:8px 12px;font-size:15px}
+header h1{font-size:18px;margin:0}
+main{flex:1;width:100%;max-width:960px;margin:0 auto;padding:16px 12px 28px}
+.menu{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+@media (min-width:640px){.menu{grid-template-columns:repeat(3,1fr)}}
+.tile{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;color:inherit;text-decoration:none;min-height:70px}
+.tile:active{transform:scale(.98)}
+.tile .ic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:bold;flex:none;color:#fff;letter-spacing:-.5px}
+.tile b{display:block;font-size:16px;line-height:1.3;word-break:keep-all}
+.tile .st{display:block;font-size:12px;color:#8c959f;margin-top:2px}
+.tile.soon b{color:#57606a}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 0 calc(12px + env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+<header><a href="../">‹ 메인</a><h1>부서별 예배현황</h1></header>
+<main>
+  <!-- 각 부서 시트가 준비되면 href 를 해당 화면 주소로 바꾸고 class 의 soon, "준비 중" 표시를 지우면 됩니다. -->
+  <div class="menu">
+    <a class="tile soon" href="../soon/?t=유치부 예배현황">
+      <div class="ic" style="background:#e3742b">유치</div><div><b>유치부 예배현황</b><span class="st">준비 중</span></div>
+    </a>
+    <a class="tile soon" href="../soon/?t=유년부 예배현황">
+      <div class="ic" style="background:#1a7f37">유년</div><div><b>유년부 예배현황</b><span class="st">준비 중</span></div>
+    </a>
+    <a class="tile soon" href="../soon/?t=초등부 예배현황">
+      <div class="ic" style="background:#bf3989">초등</div><div><b>초등부 예배현황</b><span class="st">준비 중</span></div>
+    </a>
+    <a class="tile soon" href="../soon/?t=중고등부 예배현황">
+      <div class="ic" style="background:#0969da">중고</div><div><b>중고등부 예배현황</b><span class="st">준비 중</span></div>
+    </a>
+    <a class="tile soon" href="../soon/?t=대청부 예배현황">
+      <div class="ic" style="background:#6639ba">대청</div><div><b>대청부 예배현황</b><span class="st">준비 중</span></div>
+    </a>
+  </div>
+</main>
+<footer>두레교회</footer>
+</body>
+</html>
