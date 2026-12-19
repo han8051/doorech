@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f3a5f">
+<title>파일관리 · 두레교회</title>
+<style>
+:root{--navy:#1f3a5f;--line:#e3e6ea;--muted:#5f6b7a;--bg:#f3f4f6}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{font-family:"Malgun Gothic","Apple SD Gothic Neo",-apple-system,"Noto Sans KR",sans-serif;background:var(--bg);color:#1f2328;min-height:100vh;display:flex;flex-direction:column}
+header{background:var(--navy);color:#fff;padding:14px 16px;padding-top:calc(14px + env(safe-area-inset-top));display:flex;align-items:center;gap:12px}
+header a{color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.45);border-radius:10px;padding:8px 12px;font-size:15px}
+header h1{font-size:18px;margin:0}
+main{flex:1;width:100%;max-width:960px;margin:0 auto;padding:16px 12px 28px}
+.menu{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+@media (min-width:640px){.menu{grid-template-columns:repeat(3,1fr)}}
+@media (min-width:900px){.menu{grid-template-columns:repeat(4,1fr)}}
+.tile{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;color:inherit;text-decoration:none;min-height:70px}
+.tile:active{transform:scale(.98)}
+.tile .ic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:bold;flex:none;color:#fff;letter-spacing:-.5px}
+.tile b{display:block;font-size:16px;line-height:1.3;word-break:keep-all}
+.tile .st{display:block;font-size:12px;color:#8c959f;margin-top:2px}
+.msg{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px 16px;text-align:center;color:var(--muted);line-height:1.6}
+.msg a{color:#0969da}
+.note{margin-top:18px;font-size:13px;color:var(--muted);text-align:center;line-height:1.6}
+.note a{color:var(--muted)}
+footer{text-align:center;color:var(--muted);font-size:12px;padding:12px 0 calc(12px + env(safe-area-inset-bottom))}
+</style>
+</head>
+<body>
+<header><a href="../">‹ 메인</a><h1>파일관리</h1></header>
+<main>
+  <div class="menu" id="list"></div>
+  <div class="msg" id="msg">목록을 불러오는 중…</div>
+  <p class="note">각 파일은 구글 시트에 권한이 있는 계정으로만 열립니다.<br>
+    목록 추가·수정: <a id="src" target="_blank" rel="noopener">파일관리 목록 시트</a> (시트1, A열 제목 · B열 링크)</p>
+</main>
+<footer>두레교회</footer>
+<script>
+/* 버튼 목록은 "파일관리 목록" 구글 시트(시트1)에서 읽습니다.
+   A2 이하 = 버튼 이름, B2 이하 = 눌렀을 때 열 주소.
+   이 목록 시트는 [링크가 있는 모든 사용자: 뷰어]로 공유되어 있어야 읽을 수 있습니다.
+   (목록에 있는 각 파일의 실제 접근 권한은 그 파일의 구글 공유 설정이 정합니다.) */
+const LIST_ID = '1JmRT93aXiOszSWjHA_lk2SOjWA8hOL2JcbqYjv8LKiU';
+const LIST_SHEET = '시트1';
+const COLORS = ['#1a7f37','#6639ba','#0969da','#b42318','#9a6700','#bf3989','#0a7d6f','#1f3a5f','#8250df','#cf222e'];
+
+const listEl = document.getElementById('list'), msgEl = document.getElementById('msg');
+document.getElementById('src').href = 'https://docs.google.com/spreadsheets/d/' + LIST_ID + '/edit';
+
+function parseCsv(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) {
+      if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+      else cur += c;
+    } else if (c === '"') q = true;
+    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && text[i + 1] === '\n') i++;
+      row.push(cur); rows.push(row); row = []; cur = '';
+    } else cur += c;
+  }
+  if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+  return rows;
+}
+
+function show(text, withLink) {
+  msgEl.style.display = '';
+  msgEl.textContent = text;
+  if (withLink) {
+    msgEl.appendChild(document.createElement('br'));
+    const a = document.createElement('a');
+    a.href = 'https://docs.google.com/spreadsheets/d/' + LIST_ID + '/edit';
+    a.target = '_blank'; a.rel = 'noopener';
+    a.textContent = '목록 시트 직접 열기';
+    msgEl.appendChild(a);
+  }
+}
+
+function render(items) {
+  listEl.innerHTML = '';
+  items.forEach((it, i) => {
+    const a = document.createElement('a');
+    a.className = 'tile'; a.href = it.url; a.target = '_blank'; a.rel = 'noopener';
+    const ic = document.createElement('div');
+    ic.className = 'ic'; ic.style.background = COLORS[i % COLORS.length];
+    ic.textContent = it.title.replace(/\s/g, '').slice(0, 2);
+    const box = document.createElement('div');
+    const b = document.createElement('b'); b.textContent = it.title;
+    const st = document.createElement('span'); st.className = 'st'; st.textContent = '구글 시트';
+    if (!/docs\.google\.com\/spreadsheets/.test(it.url)) st.textContent = '링크';
+    box.append(b, st); a.append(ic, box); listEl.appendChild(a);
+  });
+}
+
+(async function load() {
+  const url = 'https://docs.google.com/spreadsheets/d/' + LIST_ID + '/gviz/tq?tqx=out:csv&headers=0'
+    + '&sheet=' + encodeURIComponent(LIST_SHEET) + '&range=A2:B&_=' + Date.now();
+  try {
+    const res = await fetch(url, { cache: 'no-store' });
+    const text = await res.text();
+    if (!res.ok || /^\s*</.test(text)) throw new Error('not csv');
+    const items = parseCsv(text)
+      .map(r => ({ title: (r[0] || '').trim(), url: (r[1] || '').trim() }))
+      .filter(it => it.title && /^https:\/\//i.test(it.url));
+    if (!items.length) { show('목록 시트에 등록된 파일이 없습니다. A2부터 제목, B2부터 링크를 넣어 주세요.', true); return; }
+    msgEl.style.display = 'none';
+    render(items);
+  } catch (e) {
+    show('목록을 불러오지 못했습니다. 목록 시트가 [링크가 있는 모든 사용자: 뷰어]로 공유되어 있는지 확인해 주세요.', true);
+  }
+})();
+</script>
+</body>
+</html>
