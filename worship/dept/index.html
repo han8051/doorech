@@ -92,6 +92,13 @@ main{max-width:760px;margin:0 auto;padding:10px}
 .rep th{background:#f6f8fa;font-weight:bold}
 .rep td.l{text-align:left}
 .rep td.r{text-align:right}
+.rhead{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;border-bottom:2px solid #1f2328;padding-bottom:6px;margin-bottom:12px}
+.rhead h3{margin:0;font-size:19px}
+.rhead .roles{text-align:right;font-size:12px;line-height:1.6;color:#1f2328;margin-left:auto}
+.rep table.book td,.rep table.book th{padding:5px 4px;font-size:13px}
+.rep tr.carry td{color:var(--muted)}
+.rep table.book td:first-child,.rep table.book th:first-child,.rep table.book td.num{white-space:nowrap}
+.rep table.book{table-layout:auto}
 .kv{display:grid;grid-template-columns:90px 1fr;gap:6px 8px;align-items:center}
 .kv label{font-size:14px;color:var(--muted)}
 
@@ -260,7 +267,7 @@ const DEPT = new URLSearchParams(location.search).get('d') || '초등부';
 const DC = ALL.depts[DEPT] || {};
 const API_URL = DC.apiUrl || '', CLIENT_ID = ALL.clientId || '';
 const SKEY = 'worship_session_' + DEPT, CKEY = 'worship_cache_' + DEPT;
-const WF = ['사회', '기도', '성경', '설교자', '설교제목', '공과', '특별순서', '건의사항'];
+const WF = ['사회', '기도', '성경', '설교자', '설교제목', '공과', '특별순서'];
 const $ = id => document.getElementById(id);
 const won = n => (Math.round(n) || 0).toLocaleString('ko-KR');
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -633,7 +640,7 @@ function openPerson(id) {
 const wOf = d => (DB.worship || []).find(w => w.date === d) || {};
 function renderReport() {
   const w = wOf(sun);
-  $('wForm').innerHTML = WF.map(k => `<label for="w_${k}">${k}</label>${k === '건의사항' ? `<textarea id="w_${k}">${esc(w[k] || '')}</textarea>` : `<input id="w_${k}" value="${esc(w[k] || '')}" autocomplete="off">`}`).join('');
+  $('wForm').innerHTML = WF.map(k => `<label for="w_${k}">${k}</label><input id="w_${k}" value="${esc(w[k] || '')}" autocomplete="off">`).join('');
   $('repBox').innerHTML = reportHtml();
 }
 $('wSave').addEventListener('click', () => busy($('wSave'), async () => {
@@ -655,47 +662,54 @@ function attCount(kind) {
   return { m: on.filter(p => p['성별'] === '남').length, f: on.filter(p => p['성별'] === '여').length, n: on.length, all: ps.length, absent: ps.filter(p => on.indexOf(p) < 0).map(p => p['이름']) };
 }
 function reportData() {
-  const w = wOf(sun), l = sundays(), next = wOf(l[l.indexOf(sun) + 1]);
-  const L = DB.ledger || [], ym = sun.slice(0, 7);
+  const w = wOf(sun), L = DB.ledger || [], ym = sun.slice(0, 7);
   const sum = f => L.filter(f).reduce((a, e) => [a[0] + e.inc, a[1] + e.exp], [0, 0]);
-  return { w, next, t: attCount('T'), s: attCount('S'), rows: L.filter(e => e.date === sun),
+  const before = sum(e => e.date < sun), carry = before[0] - before[1];
+  let bal = carry;
+  const rows = L.filter(e => e.date === sun).map(e => { bal += e.inc - e.exp; return Object.assign({ bal }, e); });
+  return { w, t: attCount('T'), s: attCount('S'), carry, rows,
     week: sum(e => e.date === sun), mon: sum(e => e.date.slice(0, 7) === ym && e.date <= sun), year: sum(e => e.date <= sun),
     tithe: L.filter(e => e.date === sun && e.item === '십일조').map(e => e.memo).filter(Boolean) };
 }
+/** 직분 줄: 담당교역자·부장은 첫 줄, 나머지(총무·서기·회계 등)는 둘째 줄 */
+function roleLines() {
+  const R = DB.roles || [], top = r => /교역자|부장/.test(r.role);
+  const fmt = list => list.map(r => `${esc(r.role)} ${esc(r.name)}`).join('&nbsp;&nbsp;&nbsp;');
+  return [fmt(R.filter(top)), fmt(R.filter(r => !top(r)))].filter(Boolean);
+}
 function reportHtml() {
   const R = reportData(), w = R.w;
-  const roles = (DB.roles || []).map(r => `${esc(r.role)} ${esc(r.name)}`).join(' · ');
   const tr = (a, b) => `<tr><th style="width:90px">${a}</th><td class="l">${esc(b || '')}</td></tr>`;
-  return `<h3 style="text-align:center;font-size:18px;margin-bottom:2px">${esc(DB.church || '두레교회')} ${esc(DB.dept || DEPT)} 주간보고서</h3>
-  <p class="muted" style="text-align:center;margin:0 0 12px">${sun.slice(0, 4)}년 ${md(sun)} 주일${roles ? '<br>' + roles : ''}</p>
-  <h3>1. 예배</h3><table>${tr('사회', w['사회'])}${tr('기도', w['기도'])}${tr('성경', w['성경'])}${tr('설교자', w['설교자'])}${tr('설교제목', w['설교제목'])}${tr('공과', w['공과'])}${tr('특별순서', w['특별순서'])}${tr('다음주 특별순서', R.next['특별순서'])}${tr('건의사항', w['건의사항'])}</table>
+  const amt = n => n ? won(n) : '';
+  return `<div class="rhead"><h3>${esc(DB.dept || DEPT)} 주간보고서(${md(sun)})</h3><div class="roles">${roleLines().map(l => `<div>${l}</div>`).join('')}</div></div>
+  <h3>1. 예배</h3><table>${tr('사회', w['사회'])}${tr('기도', w['기도'])}${tr('성경', w['성경'])}${tr('설교자', w['설교자'])}${tr('설교제목', w['설교제목'])}${tr('공과', w['공과'])}${tr('특별순서', w['특별순서'])}</table>
   <h3 style="margin-top:14px">2. 출결</h3><table><tr><th>구분</th><th>남</th><th>여</th><th>출석</th><th>재적</th><th>결석</th></tr>
   <tr><th>교사</th><td>${R.t.m}</td><td>${R.t.f}</td><td><b>${R.t.n}</b></td><td>${R.t.all}</td><td>${R.t.all - R.t.n}</td></tr>
-  <tr><th>학생</th><td>${R.s.m}</td><td>${R.s.f}</td><td><b>${R.s.n}</b></td><td>${R.s.all}</td><td>${R.s.all - R.s.n}</td></tr></table>
-  <p class="muted" style="margin:6px 0 0">결석 학생: ${R.s.absent.map(esc).join(', ') || '없음'}</p>
-  <h3 style="margin-top:14px">3. 재정</h3><table><tr><th>No</th><th>내용</th><th>수입</th><th>지출</th></tr>
-  ${R.rows.length ? R.rows.map((e, i) => `<tr><td>${i + 1}</td><td class="l">${esc(e.item)}${e.memo ? ' (' + esc(e.memo) + ')' : ''}</td><td class="r num">${e.inc ? won(e.inc) : ''}</td><td class="r num">${e.exp ? won(e.exp) : ''}</td></tr>`).join('') : '<tr><td colspan="4" class="muted">이번 주 내역 없음</td></tr>'}
-  <tr><th colspan="2">금주 합계</th><td class="r num">${won(R.week[0])}</td><td class="r num">${won(R.week[1])}</td></tr>
-  <tr><th colspan="2">월 누계</th><td class="r num">${won(R.mon[0])}</td><td class="r num">${won(R.mon[1])}</td></tr>
-  <tr><th colspan="2">연 누계</th><td class="r num">${won(R.year[0])}</td><td class="r num">${won(R.year[1])}</td></tr>
-  <tr><th colspan="2">잔액</th><td colspan="2" class="r num"><b>${won(R.year[0] - R.year[1])}</b></td></tr></table>
+  <tr><th>학생</th><td>${R.s.m}</td><td>${R.s.f}</td><td><b>${R.s.n}</b></td><td>${R.s.all}</td><td>${R.s.all - R.s.n}</td></tr>
+  <tr><th>결석 교사</th><td colspan="5" class="l">${R.t.absent.map(esc).join(', ') || '없음'}</td></tr>
+  <tr><th>결석 학생</th><td colspan="5" class="l">${R.s.absent.map(esc).join(', ') || '없음'}</td></tr></table>
+  <h3 style="margin-top:14px">3. 재정</h3><table class="book"><tr><th>구분</th><th>항목</th><th>내용</th><th>수입</th><th>지출</th><th>잔액</th></tr>
+  <tr class="carry"><td>이월</td><td></td><td class="l">지난주까지 잔액</td><td></td><td></td><td class="r num">${won(R.carry)}</td></tr>
+  ${R.rows.length ? R.rows.map(e => `<tr><td>${esc(e.kind)}</td><td class="l">${esc(e.item)}</td><td class="l">${esc(e.memo)}</td><td class="r num">${amt(e.inc)}</td><td class="r num">${amt(e.exp)}</td><td class="r num">${won(e.bal)}</td></tr>`).join('') : '<tr><td colspan="6" class="muted">이번 주 내역 없음</td></tr>'}
+  <tr><th colspan="3">금주 합계</th><td class="r num">${won(R.week[0])}</td><td class="r num">${won(R.week[1])}</td><td class="r num"><b>${won(R.carry + R.week[0] - R.week[1])}</b></td></tr>
+  <tr><th colspan="3">월 누계</th><td class="r num">${won(R.mon[0])}</td><td class="r num">${won(R.mon[1])}</td><td></td></tr>
+  <tr><th colspan="3">연 누계</th><td class="r num">${won(R.year[0])}</td><td class="r num">${won(R.year[1])}</td><td class="r num"><b>${won(R.year[0] - R.year[1])}</b></td></tr></table>
   ${R.tithe.length ? `<p style="margin:8px 0 0"><b>십일조:</b> ${R.tithe.map(esc).join(', ')}</p>` : ''}`;
 }
 $('repPrint').addEventListener('click', () => print());
 $('repCopy').addEventListener('click', async () => {
   const R = reportData(), w = R.w, L = [];
-  L.push(`[${DB.dept || DEPT} 주간보고] ${sun.slice(0, 4)}년 ${md(sun)} 주일`, '');
+  L.push(`[${DB.dept || DEPT} 주간보고서(${md(sun)})]`, '');
   L.push('1. 예배');
-  ['사회', '기도', '성경', '설교자', '설교제목', '공과', '특별순서'].forEach(k => { if (w[k]) L.push(`- ${k}: ${w[k]}`); });
-  if (R.next['특별순서']) L.push(`- 다음주 특별순서: ${R.next['특별순서']}`);
-  if (w['건의사항']) L.push(`- 건의사항: ${w['건의사항']}`);
+  WF.forEach(k => { if (w[k]) L.push(`- ${k}: ${w[k]}`); });
   L.push('', '2. 출결');
   L.push(`- 교사 ${R.t.n}/${R.t.all}명 (남 ${R.t.m}, 여 ${R.t.f})`);
   L.push(`- 학생 ${R.s.n}/${R.s.all}명 (남 ${R.s.m}, 여 ${R.s.f})`);
-  L.push('', '3. 재정');
-  R.rows.forEach(e => L.push(`- ${e.item}${e.memo ? '(' + e.memo + ')' : ''} ${e.inc ? '+' + won(e.inc) : '-' + won(e.exp)}`));
-  L.push(`- 금주 수입 ${won(R.week[0])} / 지출 ${won(R.week[1])}`);
-  L.push(`- 잔액 ${won(R.year[0] - R.year[1])}원`);
+  L.push(`- 결석 교사: ${R.t.absent.join(', ') || '없음'}`);
+  L.push(`- 결석 학생: ${R.s.absent.join(', ') || '없음'}`);
+  L.push('', '3. 재정', `- 이월 ${won(R.carry)}`);
+  R.rows.forEach(e => L.push(`- ${e.kind} ${e.item}${e.memo ? '(' + e.memo + ')' : ''} ${e.inc ? '+' + won(e.inc) : '-' + won(e.exp)} → ${won(e.bal)}`));
+  L.push(`- 금주 수입 ${won(R.week[0])} / 지출 ${won(R.week[1])} / 잔액 ${won(R.carry + R.week[0] - R.week[1])}`);
   const txt = L.join('\n');
   try { await navigator.clipboard.writeText(txt); toast('보고서를 복사했습니다. 카톡에 붙여넣으세요.'); }
   catch (e) { prompt('아래 글을 복사하세요.', txt); }
