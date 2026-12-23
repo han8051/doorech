@@ -7,7 +7,7 @@
 <title>교인출결관리 · 두레교회</title>
 <script src="config.js?v=20261223"></script>
 <style>
-:root{--navy:#1f3a5f;--line:#e3e6ea;--muted:#5f6b7a;--err:#b42318;--bg:#f3f4f6;--c:#0969da;--nav-h:58px}
+:root{--navy:#1f3a5f;--line:#e3e6ea;--muted:#5f6b7a;--err:#b42318;--bg:#f3f4f6;--c:#0969da;--nav-h:46px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0}
 body{font-family:"Malgun Gothic","Apple SD Gothic Neo",-apple-system,"Noto Sans KR",sans-serif;background:var(--bg);color:#1f2328;font-size:16px;padding-bottom:calc(var(--nav-h) + 14px + env(safe-area-inset-bottom))}
@@ -23,17 +23,19 @@ button.link{border:0;background:none;color:var(--c);padding:4px 8px}
 .hidden{display:none!important}
 .row{display:flex;gap:8px;align-items:center}
 .grow{flex:1;min-width:0}
-header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:30;padding:10px 14px;padding-top:calc(10px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px}
-header a{color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.45);border-radius:8px;padding:5px 9px;font-size:14px;white-space:nowrap}
-header h1{font-size:18px;margin:0;white-space:nowrap}
+header{background:var(--navy);color:#fff;position:sticky;top:0;z-index:30;padding:5px 10px;padding-top:calc(5px + env(safe-area-inset-top));display:flex;align-items:center;gap:10px}
+header a{color:#fff;text-decoration:none;border:1px solid rgba(255,255,255,.45);border-radius:8px;padding:4px 9px;font-size:13px;white-space:nowrap}
+header h1{font-size:16px;margin:0;white-space:nowrap}
 #hdSt{margin-left:auto;font-size:12px;color:#c9d6e8;text-align:right;overflow:hidden;text-overflow:ellipsis}
-.bar{position:sticky;top:var(--hd-h,52px);z-index:20;background:#fff;border-bottom:1px solid var(--line);padding:8px 10px}
-.bar .in{max-width:740px;margin:0 auto;display:grid;gap:6px}
-.bar .row{gap:6px}
-.bar select{font-weight:bold;text-align:center;text-align-last:center}
-.bar button{padding:4px 14px;font-size:18px}
-main{max-width:760px;margin:0 auto;padding:10px}
-.card{background:#fff;border:1px solid var(--line);border-radius:14px;margin-bottom:12px;overflow:hidden}
+.bar{position:sticky;top:var(--hd-h,52px);z-index:20;background:#fff;padding:4px 6px}
+.bar .in{max-width:748px;margin:0 auto;display:flex;gap:10px}
+.bar .row{gap:0;flex:1;min-width:0}
+.bar select{font-weight:bold;text-align:center;text-align-last:center;appearance:none;-webkit-appearance:none;min-height:38px;padding:4px 2px;border-radius:0;text-overflow:ellipsis}
+.bar button{padding:0;width:34px;flex:none;min-height:38px;font-size:18px}
+.bar button:first-child{border-radius:10px 0 0 10px;border-right:0}
+.bar button:last-child{border-radius:0 10px 10px 0;border-left:0}
+main{max-width:760px;margin:0 auto;padding:6px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:10px;overflow:clip}
 .pad{padding:14px}
 table{width:100%;border-collapse:collapse;table-layout:fixed}
 th,td{border-top:1px solid var(--line);padding:0;text-align:center;font-variant-numeric:tabular-nums}
@@ -41,6 +43,17 @@ thead th{border-top:0;background:#f6f8fa;font-size:14px;padding:8px 0;line-heigh
 thead th small{display:block;font-weight:normal;color:var(--muted);font-size:11px}
 th.n,td.n{text-align:left;padding:4px 4px 4px 12px;width:34%}
 td.n{font-size:17px;cursor:pointer;line-height:1.25}
+/* 출석부: 한 사람 한 줄. 줄 높이(--rh)는 인원과 화면 높이에 맞춰 fitRows가 정함 */
+.att thead th{position:sticky;top:var(--th-top,90px);z-index:5;padding:3px 0;border-bottom:1px solid var(--line)}
+.att thead th b{color:var(--c);font-size:16px;margin-left:3px}
+.att th.n,.att td.n{width:40%;padding:0 4px 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.att th.n,.att td.n{padding:0 2px 0 8px}
+.att td.n{font-size:16px}
+.att td.n small{display:inline;margin-left:4px;font-size:11px}
+.att td.n .rl{font-size:11px;padding:1px 4px;margin-left:4px}
+.att td,.att .ck{height:var(--rh,38px)}
+.att .ck{min-height:0}
+.att .ck i{width:28px;height:28px;font-size:16px}
 td.n small{display:block;font-size:12px;color:var(--muted)}
 td.n .rl{display:inline-block;font-size:12px;font-weight:bold;color:var(--c);background:#ddf0ff;border-radius:6px;padding:1px 5px;margin-left:5px;vertical-align:2px}
 tr.sum th{background:#eef5ff;color:var(--c);font-size:16px;padding:7px 0}
@@ -58,7 +71,7 @@ tr.sum th.n{padding-left:12px}
 .pi:first-child{border-top:0}
 .pi span:last-child{margin-left:auto}
 nav{position:fixed;left:0;right:0;bottom:0;z-index:25;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(3,1fr);padding-bottom:env(safe-area-inset-bottom)}
-nav button{border:0;border-radius:0;background:none;min-height:var(--nav-h);font-size:15px;color:var(--muted);border-top:3px solid transparent}
+nav button{border:0;border-radius:0;background:none;min-height:var(--nav-h);font-size:14px;color:var(--muted);border-top:3px solid transparent;padding:0}
 nav button.on{color:var(--c);font-weight:bold;border-top-color:var(--c)}
 .lbl{font-size:13px;color:var(--muted);margin:10px 0 4px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:1px solid #c9ced6;border-radius:10px;overflow:hidden}
@@ -222,7 +235,7 @@ function render() {
   ['att', 'stat', 'find'].forEach(v => $('v-' + v).classList.toggle('hidden', v !== view));
   $('bar').classList.toggle('hidden', view === 'find'); $('cellRow').classList.toggle('hidden', view !== 'att');
   const i = DB.dates.indexOf(date);
-  $('dSel').innerHTML = DB.dates.map(d => `<option value="${d}">${d.slice(0, 4)}년 ${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일 주일</option>`).join('');
+  $('dSel').innerHTML = [...new Set(DB.dates.map(d => d.slice(0, 4)))].map(y => `<optgroup label="${y}년">${DB.dates.filter(d => d.slice(0, 4) === y).map(d => `<option value="${d}">${md(d)} 주일</option>`).join('')}</optgroup>`).join('');
   $('dSel').value = date; $('dPrev').disabled = i <= 0; $('dNext').disabled = i >= DB.dates.length - 1;
   if (view === 'att') renderAtt(); else if (view === 'stat') renderStat(); else renderFind();
 }
@@ -236,11 +249,21 @@ function renderAtt() {
   $('cSel').innerHTML = areas.length < 2 ? list.map(opt).join('') : areas.map(a => `<optgroup label="${esc(a || '교구 미지정')}">${list.filter(c => c.area === a).map(opt).join('')}</optgroup>`).join('');
   $('cSel').value = cell; $('cPrev').disabled = i <= 0; $('cNext').disabled = i >= list.length - 1;
   const ps = members(cell), ready = !!DB.weeks[date];
-  $('attBox').innerHTML = !ps.length ? '<div class="empty">명단이 없습니다.</div>' : `<table><thead>${svcHead('이름')}
-    <tr class="sum"><th class="n">합계 <span class="muted">/ ${ps.length}명</span></th>${SVC.map(s => `<th data-sum="${s}">${ready ? ps.filter(p => isOn(s, p.id)).length : '·'}</th>`).join('')}</tr></thead><tbody>` +
+  $('attBox').innerHTML = !ps.length ? '<div class="empty">명단이 없습니다.</div>' : `<table class="att"><thead><tr><th class="n">${ps.length}명</th>` +
+    SVC.map((s, i) => `<th>${s}<b data-sum="${s}">${ready ? ps.filter(p => isOn(s, p.id)).length : '·'}</b><small>${md(addDays(date, SVC_DAY[i]))}</small></th>`).join('') + '</tr></thead><tbody>' +
     ps.map(p => `<tr><td class="n" data-p="${esc(p.id)}">${esc(p.name)}${p.role ? `<span class="rl">${esc(p.role)}</span>` : ''}${p.pos ? `<small>${esc(p.pos)}</small>` : ''}</td>` +
       SVC.map(s => { const o = isOn(s, p.id); return `<td><button type="button" class="ck${pending.has(date + '|' + s + '|' + p.id) ? ' pend' : ''}" data-s="${s}" data-id="${esc(p.id)}" aria-pressed="${o}" aria-label="${esc(p.name)} ${s}" ${ready ? '' : 'disabled'}><i>${o ? '✓' : ''}</i></button></td>`; }).join('') + '</tr>').join('') + '</tbody></table>';
+  fitRows(ps.length);
 }
+/** 셀 전체가 한 화면에 들어오도록 줄 높이를 맞춤. 누르기 어렵지 않게 32px까지만 줄이고, 그보다 많으면 스크롤 */
+function fitRows(n) {
+  const h = $('attBox').querySelector('thead'); if (!h || !n) return;
+  const top = document.querySelector('header').offsetHeight + $('bar').offsetHeight;
+  document.documentElement.style.setProperty('--th-top', top + 'px');
+  const room = innerHeight - $('nav').offsetHeight - top - 6 - h.offsetHeight - 3;
+  $('attBox').style.setProperty('--rh', Math.max(32, Math.min(46, Math.floor(room / n) - 1)) + 'px');
+}
+addEventListener('resize', () => { if (DB && view === 'att') fitRows(members(cell).length); });
 $('attBox').addEventListener('click', e => {
   const b = e.target.closest('.ck'), n = e.target.closest('[data-p]');
   if (n) return openPerson(n.dataset.p);
