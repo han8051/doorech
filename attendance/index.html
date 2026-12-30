@@ -129,7 +129,7 @@ nav button.on{color:var(--c);font-weight:bold;border-top-color:var(--c)}
    - 수요·금요는 그 주 '주일' 날짜에 함께 적습니다. */
 const CFG = window.APP_CONFIG || {}, API_URL = CFG.apiUrl || '';
 const SVC = ['오전', '오후', '수요', '금요'], SVC_DAY = [0, 0, 3, 5];
-const SKEY = 'attendance_session', CKEY = 'attendance_cache', PKEY = 'attendance_pending', LKEY = 'attendance_cell', NONE = '(셀 미정)';
+const SKEY = 'attendance_session', CKEY = 'attendance_cache', PKEY = 'attendance_pending', EKEY = 'attendance_edits', LKEY = 'attendance_cell', NONE = '(셀 미정)';
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
@@ -141,6 +141,8 @@ const md = d => Number(d.slice(5, 7)) + '/' + Number(d.slice(8, 10));
 let DB = lsGet(CKEY);                              // {dates, cells, people, weeks:{날짜:{오전:[번호]…}}, sheetUrl}
 let session = lsGet(SKEY), view = 'att', date = '', cell = lsGet(LKEY) || '';
 const pending = new Map(lsGet(PKEY) || []);        // '날짜|예배|번호' → true/false. 저장될 때까지 기기에 보관
+const edits = lsGet(EKEY) || [];                   // 아직 저장 안 된 교인 정보 수정 [{id, 이름, 셀, …}]. 화면에는 먼저 반영
+let mut = 0, loadedAt = 0;                         // mut: 서버에 저장이 끝날 때마다 +1. 그 전에 읽은 묵은 응답을 가려냄
 
 const fitHd = () => document.documentElement.style.setProperty('--hd-h', document.querySelector('header').offsetHeight + 'px');
 addEventListener('resize', fitHd); fitHd();
@@ -155,30 +157,42 @@ async function api(action, payload) {
   if (!data.ok) { const e = new Error(data.message || data.error); e.code = data.error; throw e; }
   return data;
 }
-async function boot() {
+let booting = false;
+/** quiet: 화면으로 돌아왔을 때 조용히 새로 읽음 */
+async function boot(quiet) {
   if (!session || !(session.exp > Date.now())) return needLogin();
-  setSt('불러오는 중…');
+  if (booting) return;
+  booting = true;
+  if (!quiet) setSt('불러오는 중…');
   try {
-    const r = await api('boot', { date });
-    DB = { dates: r.dates, cells: r.cells, people: r.people, sheetUrl: r.sheetUrl, weeks: { [r.date]: r.att } };
+    let r, m;
+    do { m = mut; r = await api('boot', { date }); } while (m !== mut && session); // 읽는 사이 저장된 것이 있으면 다시 읽음
+    DB = { dates: r.dates, cells: r.cells, people: overlay(r.people), sheetUrl: r.sheetUrl, weeks: { [r.date]: r.att } };
     if (!date) date = r.date;
-    lsSet(CKEY, DB); setSt(); render(); send();
+    loadedAt = Date.now(); lsSet(CKEY, DB); setSt(); render(); send(); sendEdits();
     if (!DB.weeks[date]) loadWeek();
-  } catch (e) { onErr(e); }
+  } catch (e) { if (quiet && e.code === 'network') setSt(); else onErr(e); }
+  finally { booting = false; }
 }
 async function loadWeek() {
   const d = date;
   setSt('불러오는 중…');
-  try { const r = await api('week', { date: d }); DB.weeks[d] = r.att; lsSet(CKEY, DB); if (d === date) { setSt(); render(); } }
-  catch (e) { if (d === date) onErr(e); }
+  try {
+    let r, m;
+    do { m = mut; r = await api('week', { date: d }); } while (m !== mut && session);
+    DB.weeks[d] = r.att; lsSet(CKEY, DB); if (d === date) { setSt(); render(); }
+  } catch (e) { if (d === date) onErr(e); }
 }
+/** 시트나 다른 기기에서 바뀐 것도 보이도록, 읽은 지 30초가 지났으면 다시 읽음 */
+function refresh() { if (DB && session && Date.now() - loadedAt > 30000) boot(true); }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 function onErr(e) {
   if (e.code === 'forbidden') { DB = null; lsDel(CKEY); ['bar', 'v-att', 'v-stat', 'v-find'].forEach(i => $(i).classList.add('hidden')); } // 허가가 빠진 계정은 명단을 지움
   if (e.code === 'auth' || e.code === 'forbidden') return needLogin(e.message);
   setSt(e.code === 'network' ? '연결 안 됨' : '');
   toast(e.message, 'err', 4500);
 }
-function setSt(m) { $('hdSt').textContent = m || (pending.size ? '저장 중…' : session ? session.email : ''); }
+function setSt(m) { $('hdSt').textContent = m || (pending.size || edits.length ? '저장 중…' : session ? session.email : ''); }
 
 /* ---------------- 로그인 ---------------- */
 let gis = false;
@@ -222,7 +236,7 @@ const members = c => shown().filter(p => cellOf(p) === c).sort((a, b) => (a.ord 
 function showView(v) {
   view = v; history.replaceState(history.state, '', '#' + v);
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
-  render(); scrollTo(0, 0);
+  render(); scrollTo(0, 0); refresh();
 }
 document.querySelectorAll('#nav button').forEach(b => b.addEventListener('click', () => showView(b.dataset.v)));
 
@@ -325,6 +339,7 @@ async function send() {
       if (w) { w[s] = (w[s] || []).filter(x => x !== id); if (on) w[s].push(id); }
       if (pending.get(k) === on) pending.delete(k); // 그사이 또 바뀌었으면 남겨 둠
     });
+    mut++;
     lsSet(PKEY, [...pending]); lsSet(CKEY, DB); setSt();
   } catch (e) {
     if (e.code === 'notfound' || e.code === 'bad_request') {
@@ -339,10 +354,40 @@ async function send() {
     if (pending.size && session) queue(again);
   }
 }
-addEventListener('beforeunload', e => { if (pending.size) { send(); e.preventDefault(); e.returnValue = ''; } });
-addEventListener('online', send);
+addEventListener('beforeunload', e => { if (pending.size || edits.length) { send(); sendEdits(); e.preventDefault(); e.returnValue = ''; } });
+addEventListener('online', () => { send(); sendEdits(); });
 
 /* ---------------- 교인 추가·수정 ---------------- */
+/** 수정은 화면에 먼저 반영하고, 한 건씩 차례로 서버에 저장. 같은 내용을 다시 보내도 결과가 같아 실패하면 재시도 */
+function overlay(people) {
+  edits.forEach(o => {
+    const p = people.find(x => x.id === o.id); if (!p) return;
+    if (p.cell !== o['셀']) p.ord = 1e6; // 옮긴 셀의 맨 뒤
+    Object.assign(p, { name: o['이름'], cell: o['셀'], pos: o['직분'], sex: o['성별'], role: o['직책'], note: o['비고'], hide: o['미표시(X)'] ? 1 : 0 });
+  });
+  return people;
+}
+let editing = false, editTimer = null;
+async function sendEdits() {
+  clearTimeout(editTimer);
+  if (editing || !edits.length || !session) return;
+  editing = true;
+  const o = edits[0];
+  let wait = 0;
+  try {
+    const r = await api('personSave', { p: o });
+    mut++; edits.shift(); lsSet(EKEY, edits);
+    if (DB) { DB.people = overlay(r.people); DB.cells = r.cells; lsSet(CKEY, DB); render(); }
+    setSt();
+  } catch (e) {
+    if (e.code === 'network' || e.code === 'busy') { wait = 5000; setSt('저장 안 됨 · 다시 보내는 중'); }
+    else if (e.code === 'auth' || e.code === 'forbidden') onErr(e);
+    else { edits.shift(); lsSet(EKEY, edits); boot(true); toast(o['이름'] + ' 정보를 저장하지 못했습니다. ' + e.message, 'err', 6000); }
+  } finally {
+    editing = false;
+    if (edits.length && session) editTimer = setTimeout(sendEdits, wait);
+  }
+}
 let perId = '';
 function openPerson(id, inCell) {
   const p = id ? DB.people.find(x => x.id === id) : { cell: inCell || '' };
@@ -371,11 +416,16 @@ async function savePerson() {
   if ('미표시(X)' in o) o['미표시(X)'] = o['미표시(X)'] === '숨김' ? 'X' : '';
   if (!o['이름']) return toast('이름을 넣어 주세요.', 'err');
   if (!perId && DB.people.some(p => p.name === o['이름']) && !confirm(`"${o['이름']}" 이름이 이미 있습니다. 다른 사람으로 새로 추가할까요?`)) return;
+  if (perId) { // 고치기: 기다리지 않고 바로 반영
+    edits.push(o); lsSet(EKEY, edits); overlay(DB.people); lsSet(CKEY, DB);
+    closePer(); toast(o['이름'] + ' 정보를 고쳤습니다.'); render(); setSt(); sendEdits();
+    return;
+  }
   btn.disabled = true; btn.textContent = '저장 중…';
   try {
     const r = await api('personSave', { p: o });
-    DB.people = r.people; DB.cells = r.cells; lsSet(CKEY, DB);
-    closePer(); toast(o['이름'] + (perId ? ' 정보를 고쳤습니다.' : ' 추가했습니다.')); render();
+    mut++; DB.people = overlay(r.people); DB.cells = r.cells; lsSet(CKEY, DB);
+    closePer(); toast(o['이름'] + ' 추가했습니다.'); render();
   } catch (e) { onErr(e); btn.disabled = false; btn.textContent = '다시 저장'; }
 }
 function closePer() { if ($('perBg').classList.contains('on')) history.back(); }
@@ -389,10 +439,10 @@ $('addBtn2').addEventListener('click', () => openPerson('', ''));
 let toastT;
 function toast(m, cls, ms) { const el = $('toast'); el.textContent = m; el.className = 'on ' + (cls || ''); clearTimeout(toastT); toastT = setTimeout(() => { el.className = ''; }, ms || 2200); }
 $('sheetLink').addEventListener('click', () => open(CFG.sheetUrl || DB.sheetUrl, '_blank', 'noopener'));
-$('reload').addEventListener('click', boot);
+$('reload').addEventListener('click', () => boot());
 $('logout').addEventListener('click', () => {
-  if (!confirm(pending.size ? '아직 저장되지 않은 체크가 있습니다. 로그아웃하면 사라집니다. 로그아웃할까요?' : '로그아웃할까요?')) return;
-  pending.clear(); [SKEY, CKEY, PKEY].forEach(lsDel); location.reload();
+  if (!confirm(pending.size || edits.length ? '아직 저장되지 않은 내용이 있습니다. 로그아웃하면 사라집니다. 로그아웃할까요?' : '로그아웃할까요?')) return;
+  pending.clear(); edits.length = 0; [SKEY, CKEY, PKEY, EKEY].forEach(lsDel); location.reload();
 });
 
 (function start() {
